@@ -271,6 +271,9 @@ const getFile = async (req, res) => {
         if (!req.session || !req.session.loggedInemail) {
             return res.status(401).send('Sign-in required');
         }
+        if (!ObjectId.isValid(fileId)) {
+            return res.status(400).send('Invalid file id');
+        }
         if (!db) {
             throw new Error('MongoDB connection not established.');
         }

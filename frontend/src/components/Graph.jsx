@@ -307,13 +307,21 @@ const Graph = ({ handleclick, receivedData, selectedYear, handleYearChange }) =>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {suggestions.map((suggestion) => (
-              <button
+              <div
                 key={suggestion._id}
+                role="button"
+                tabIndex={0}
                 onClick={() => handleclick(suggestion._id)}
-                className="card-lift rounded-xl text-left outline-none"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleclick(suggestion._id);
+                  }
+                }}
+                className="card-lift cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ProjectCard projinfo={suggestion} />
-              </button>
+              </div>
             ))}
           </div>
         )}

@@ -295,9 +295,20 @@ function HRMAIN({ checkSession }) {
         const saved = savedIds.includes(s._id);
         return (
           <div key={s._id} className="card-lift relative rounded-xl">
-            <button onClick={() => openproject(s._id)} className="block w-full text-left outline-none">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => openproject(s._id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openproject(s._id);
+                }
+              }}
+              className="block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
+            >
               <ProjectCard projinfo={s} />
-            </button>
+            </div>
             <Button
               variant="secondary"
               size="icon"

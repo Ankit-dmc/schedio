@@ -162,12 +162,16 @@ To run the project locally, follow these steps.
    (in `frontend/.env`) pointing at the backend.
    (`VITE_BACKEND_URL` is accepted as a fallback alias.)
 
-4. Start the project in dev (Vite + Express):
+4. Start the project in dev (Vite + Express) — backend and frontend run
+   separately:
    ```sh
+   # terminal 1 — backend API (http://localhost:3001)
+   cd backend && npm start
+   # terminal 2 — frontend dev server (http://localhost:3000)
    cd frontend && npm run dev
    ```
-   Or build + serve from Express (the `build` script lives in `backend/`
-   and builds the frontend via Vite, then serves it from Express):
+   Or build + serve everything from Express (the `build` script lives in
+   `backend/` and builds the frontend via Vite, then serves it from Express):
    ```sh
    cd backend && npm run build && node index.js
    ```

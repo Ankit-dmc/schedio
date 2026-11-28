@@ -35,9 +35,9 @@ ENV EMAIL=""
 ENV FRONTEND_URL=""
 ENV BUILD_PATH="../backend/build"
 # For Vite dev, this variable must be available to the dev server process
-ENV VITE_BACKEND_URL="http://localhost:3001"
-# Legacy CRA name kept for compat (frontend reads VITE_ first)
 ENV REACT_APP_BACKEND_URL="http://localhost:3001"
+# Fallback alias (frontend reads REACT_APP_ first)
+ENV VITE_BACKEND_URL="http://localhost:3001"
 
 # Expose dev ports
 EXPOSE 3000 3001

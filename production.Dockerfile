@@ -10,12 +10,12 @@ RUN cd frontend && npm ci
 COPY frontend ./frontend
 
 # Only expose public build-time vars to the frontend.
-# Vite embeds VITE_* (and REACT_APP_* via envPrefix compat) into the bundle.
+# The app reads REACT_APP_BACKEND_URL first (VITE_* accepted as fallback).
 # Do not pass server-only secrets here.
-ARG VITE_BACKEND_URL
 ARG REACT_APP_BACKEND_URL
-ENV VITE_BACKEND_URL=${VITE_BACKEND_URL}
+ARG VITE_BACKEND_URL
 ENV REACT_APP_BACKEND_URL=${REACT_APP_BACKEND_URL:-$VITE_BACKEND_URL}
+ENV VITE_BACKEND_URL=${VITE_BACKEND_URL:-$REACT_APP_BACKEND_URL}
 RUN mkdir -p /app/backend/build
 # Vite outDir (vite.config.js) writes directly to /app/backend/build.
 RUN cd frontend && npm run build

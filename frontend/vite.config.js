@@ -27,5 +27,6 @@ export default defineConfig({
       },
     },
   },
+  // Expose both prefixes so the original REACT_APP_BACKEND_URL name keeps working.
   envPrefix: ["VITE_", "REACT_APP_"],
 });

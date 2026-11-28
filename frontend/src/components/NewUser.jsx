@@ -1,21 +1,57 @@
-import React, { useState, useEffect } from 'react';
-import './new-user.css';
-import Header from './Header';
-import Sider from './Sider';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { AuthLayout } from './auth-layout';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Alert, AlertDescription } from './ui/alert';
+import { Spinner } from './ui/spinner';
+import { BACKEND_URL } from "../lib/backend";
+
+function PasswordInput({ id, name, placeholder, value, onChange }) {
+    const [show, setShow] = useState(false);
+    return (
+        <div className="relative">
+            <Input
+                id={id}
+                type={show ? 'text' : 'password'}
+                name={name}
+                placeholder={placeholder}
+                pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[\W_]).{8,}"
+                value={value}
+                onChange={onChange}
+                minLength={8}
+                required
+                autoComplete="new-password"
+                title="should atleast conatin 1 capital 1 small 1 special char 1 number total of 8 char minimum"
+                className="pr-10"
+            />
+            <button
+                type="button"
+                onClick={() => setShow((v) => !v)}
+                aria-label={show ? `Hide ${placeholder}` : `Show ${placeholder}`}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground"
+            >
+                {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+        </div>
+    );
+}
 
 export default function NewUser({ setUserData }) {
     const navigate = useNavigate();
     const params = useParams();
     const token = params.token;
+    const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [error, seterror] = useState('');
     const [email, setemail] = useState('');
     useEffect(() => {
         const validateToken = async () => {
             const response = await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/validate-token/${token}`
+                `${BACKEND_URL}/en/validate-token/${token}`
             );
             if (response.data.message === 'Invalid token') {
                 setErrorMessage(encodeURIComponent('Invalid Token'));
@@ -42,19 +78,26 @@ export default function NewUser({ setUserData }) {
     }, [email]);
     const handleSubmit = async (event) => {
         event.preventDefault();
-        const response = await axios.post(
-            `${process.env.REACT_APP_BACKEND_URL}/en/newuser`,
-            formData
-        );
-        if (response.data.message === 'Mail already registered') {
-            setErrorMessage('Mail already registered');
-        } else if (response.data.message === 'Passwords are not same') {
-            seterror('Passwords are not same');
-        } else if (response.data.message === 'Username Taken') {
-            seterror('Username Taken');
-        } else {
-            setUserData([response.data.email, 0, 0]);
-            navigate('/department');
+        setLoading(true);
+        try {
+            const response = await axios.post(
+                `${BACKEND_URL}/en/newuser`,
+                { ...formData, token }
+            );
+            if (response.data.message === 'Mail already registered') {
+                setErrorMessage('Mail already registered');
+            } else if (response.data.message === 'Passwords are not same') {
+                seterror('Passwords are not same');
+            } else if (response.data.message === 'Username Taken') {
+                seterror('Username Taken');
+            } else {
+                setUserData([response.data.email, 0, 0]);
+                navigate('/department');
+            }
+        } catch (err) {
+            seterror(err?.response?.data?.message || 'This link is invalid or expired. Please request a new one.');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -66,76 +109,54 @@ export default function NewUser({ setUserData }) {
     };
 
     return (
-        <div className='abc20'>
-            <Header />
-            <Sider />
-            <div id='bodyy20' className='content120'>
-                <div id='body-content20'>
-                    <p className='create20'>Create your account</p>
-
-                    <form onSubmit={handleSubmit}>
-                        <input
-                            className='username20'
-                            type='text'
-                            name='username'
-                            placeholder='User name'
-                            value={formData.username}
-                            onChange={handleInputChange}
-                            minLength={3}
-                            required
-                            autoComplete='name'
-                        />
-                        <br />
-                        <input
-                            type='password'
-                            name='password'
-                            placeholder='Password'
-                            pattern='(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[\W_]).{8,}'
-                            value={formData.password}
-                            onChange={handleInputChange}
-                            minLength={8}
-                            required
-                            autoComplete='new-password'
-                            title='should atleast conatin 1 capital 1 small 1 special char 1 number total of 8 char minimum'
-                        />
-                        <br />
-                        <input
-                            type='password'
-                            name='cpassword'
-                            placeholder='Confirm Password'
-                            pattern='(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[\W_]).{8,}'
-                            value={formData.cpassword}
-                            onChange={handleInputChange}
-                            minLength={8}
-                            required
-                            autoComplete='new-password'
-                            title='should atleast conatin 1 capital 1 small 1 special char 1 number total of 8 char minimum'
-                        />
-                        <br />
-                        <button type='submit'>
-                            Continue{' '}
-                            <i
-                                className='fa-solid fa-arrow-right'
-                                style={{ color: '#417ce1' }}
-                            ></i>
-                        </button>
-                    </form>
+        <AuthLayout
+            title="Finish your student setup"
+            description={email ? `Verified as ${email} — pick a username and password.` : 'Pick a username and password to finish setup.'}
+            footer={
+                <>
+                    By creating you accept our{' '}
+                    <Link to="/t&c" className="underline">
+                        Terms and conditions
+                    </Link>
+                </>
+            }
+        >
+            {(errorMessage || error) && (
+                <Alert variant="destructive">
+                    <AlertDescription>{errorMessage || error}</AlertDescription>
+                </Alert>
+            )}
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="username">Username</Label>
+                    <Input
+                        id="username"
+                        type="text"
+                        name="username"
+                        placeholder="Choose a username"
+                        value={formData.username}
+                        onChange={handleInputChange}
+                        minLength={3}
+                        required
+                        autoComplete="name"
+                    />
+                    <p className="text-xs text-muted-foreground">At least 3 characters. This is how recruiters will see you.</p>
                 </div>
-                <div className='err20'>
-                    {errorMessage && <p>{errorMessage}</p>}
-                    {error && <p>{error}</p>}
+                <div className="space-y-2">
+                    <Label htmlFor="password">Password</Label>
+                    <PasswordInput id="password" name="password" placeholder="Create a password" value={formData.password} onChange={handleInputChange} />
                 </div>
-                <div className='terms20'>
-                    <hr />
-                    <p>
-                        By creating you are accepting
-                        <br /> <Link to='/t&c'>Terms and conditions</Link>
-                    </p>
+                <div className="space-y-2">
+                    <Label htmlFor="cpassword">Confirm password</Label>
+                    <PasswordInput id="cpassword" name="cpassword" placeholder="Confirm password" value={formData.cpassword} onChange={handleInputChange} />
+                    <p className="text-xs text-muted-foreground">Use 8+ characters with upper, lower, number and symbol.</p>
                 </div>
-                <div className='copyrights'>
-                    <p>&copy; all copyrights are reserved to kmit</p>
-                </div>
-            </div>
-        </div>
+                <Button type="submit" className="w-full rounded-full" disabled={loading}>
+                    {loading && <Spinner className="mr-2" />}
+                    {loading ? 'Creating…' : 'Create account'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }

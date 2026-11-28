@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
-import Header from './Header';
-import Sider from './Sider';
-import './new-user.css';
+import { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight, Briefcase } from 'lucide-react';
+import { AuthLayout } from './auth-layout';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Alert, AlertDescription } from './ui/alert';
+import { Spinner } from './ui/spinner';
+import { BACKEND_URL } from "../lib/backend";
 
 export default function HrSignUp() {
-    const year = new Date().getFullYear();
     const navigate = useNavigate();
+    const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         username: '',
     });
@@ -17,15 +22,20 @@ export default function HrSignUp() {
     );
     const handleSubmit = async (event) => {
         event.preventDefault();
-        const response = await axios.post(
-            `${process.env.REACT_APP_BACKEND_URL}/en/hrsignup`,
-            formData
-        );
-        if (response.data.message === 'User Already Exists') {
-            setErrorMessage('User Already Exists');
-        } else {
-            const mailid = response.data.mail;
-            navigate(`/Check-email/${mailid}`);
+        setLoading(true);
+        try {
+            const response = await axios.post(
+                `${BACKEND_URL}/en/hrsignup`,
+                formData
+            );
+            if (response.data.message === 'User Already Exists') {
+                setErrorMessage('User Already Exists');
+            } else {
+                const mailid = response.data.mail;
+                navigate(`/Check-email/${mailid}`);
+            }
+        } finally {
+            setLoading(false);
         }
     };
     const handleInputChange = (event) => {
@@ -35,50 +45,57 @@ export default function HrSignUp() {
         });
     };
     return (
-        <div className='abc20'>
-            <Header />
-            <Sider />
-            <div className='content120' id='bodyy20'>
-                <div id='body-content20'>
-                    <p className='create20'>Create your account</p>
-
-                    <form onSubmit={handleSubmit}>
-                        <input
-                            className='username20'
-                            type='email'
-                            name='username'
-                            placeholder='Email'
+        <AuthLayout
+            title="Recruiter sign up"
+            description="Enter your work email — we'll send a verification link to continue."
+            footer={
+                <>
+                    Already have an account?{' '}
+                    <Link to="/SignIn" className="font-medium text-primary hover:underline">
+                        Log in
+                    </Link>
+                    <div className="mt-2">
+                        By signing up you accept our{' '}
+                        <Link to="/t&c" className="underline">
+                            Terms and conditions
+                        </Link>
+                    </div>
+                </>
+            }
+        >
+            {errorMessage && (
+                <Alert variant="destructive">
+                    <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+            )}
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="username">Work email</Label>
+                    <div className="relative">
+                        <Briefcase className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            id="username"
+                            type="email"
+                            name="username"
+                            placeholder="you@company.com"
                             minLength={3}
                             value={formData.username}
                             onChange={handleInputChange}
                             required
-                            autoComplete='username'
+                            autoComplete="username"
+                            className="pl-9"
                         />
-                        <br />
-                        <button type='submit'>
-                            Next <i className='fa-solid fa-arrow-right'></i>
-                        </button>
-                    </form>
-                </div>
-                <div className='err20'>
-                    {errorMessage && <p>{errorMessage}</p>}
-                </div>
-                <div className='sighnup20'>
-                    <p>
-                        Already have an account? <Link to='/SignIn'>Login</Link>
+                    </div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                        Prefer your company email — it builds trust with candidates and colleges.
                     </p>
                 </div>
-                <div className='terms20'>
-                    <hr />
-                    <p>
-                        By signing-up in you are accepting
-                        <br /> <Link to='/t&c'>Terms and conditions</Link>
-                    </p>
-                </div>
-                <div className='copyrights'>
-                    <p>Copyright © {year}</p>
-                </div>
-            </div>
-        </div>
+                <Button type="submit" className="w-full rounded-full" disabled={loading}>
+                    {loading && <Spinner className="mr-2" />}
+                    {loading ? 'Sending link…' : 'Continue'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }

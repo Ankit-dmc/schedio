@@ -11,7 +11,7 @@ name: opencode-review
 # "ask" - and nothing can answer a prompt in CI, so the job sat until its
 # timeout. The repo-root opencode.json grants /tmp/* (the CLI's matcher turns
 # "*" into ".*", so that covers nested temp dirs too); do not delete it as
-# dead config.
+# dead config (see Agento #319).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -27,7 +27,9 @@ jobs:
     # Fork PRs have no OPENCODE_API_KEY secret, so skip instead of failing.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Agento uses 10; Schedio raises it for large revamp PRs whose diffs
+    # (including committed build output) need more reviewer time.
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write

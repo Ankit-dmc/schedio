@@ -1,30 +1,33 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense, lazy } from "react";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import axios from "axios";
-import SignUp from "./components/SignUp";
-import SignIn from "./components/SignIn";
-import CheckEmail from "./components/Check-Email";
-import ForgotPassword from "./components/ForgotPassword";
-import NewUser from "./components/NewUser";
-import Newpassword from "./components/Newpassword";
-import CollegeLogin from "./components/CollegeLogin";
-import NewpasswordEmail from "./components/newpasswordEmail";
-import StudentLogin from "./components/StudentLogin";
-import CollegeDetails from "./components/College-details";
-import Category from "./components/wru";
-import HRMAIN from "./components/hrmain";
-import HrSignUp from "./components/hrsignup";
-import Newhr from "./components/Newhr";
-import Company from "./components/choosecompany";
-import CollegeMain from "./components/CollegeMain";
-import ProjectUploadForm from "./components/ProjectUploadForm";
-import FileExplorer from "./components/fileExplorer";
-import FrontPage from "./components/FrontPage";
-import HomeComponents from "./components/HomeComponents";
-import TermsAndConditions from "./components/TermsAndConditions";
-import Instructions from "./components/Instructions";
+import { PageLoader } from "./components/ui/spinner";
+import { BACKEND_URL } from "./lib/backend";
 
-axios.defaults.withCredentials = true; 
+const SignUp = lazy(() => import("./components/SignUp"));
+const SignIn = lazy(() => import("./components/SignIn"));
+const CheckEmail = lazy(() => import("./components/Check-Email"));
+const ForgotPassword = lazy(() => import("./components/ForgotPassword"));
+const NewUser = lazy(() => import("./components/NewUser"));
+const Newpassword = lazy(() => import("./components/Newpassword"));
+const CollegeLogin = lazy(() => import("./components/CollegeLogin"));
+const NewpasswordEmail = lazy(() => import("./components/newpasswordEmail"));
+const StudentLogin = lazy(() => import("./components/StudentLogin"));
+const CollegeDetails = lazy(() => import("./components/College-details"));
+const Category = lazy(() => import("./components/wru"));
+const HRMAIN = lazy(() => import("./components/hrmain"));
+const HrSignUp = lazy(() => import("./components/hrsignup"));
+const Newhr = lazy(() => import("./components/Newhr"));
+const Company = lazy(() => import("./components/choosecompany"));
+const CollegeMain = lazy(() => import("./components/CollegeMain"));
+const ProjectUploadForm = lazy(() => import("./components/ProjectUploadForm"));
+const FileExplorer = lazy(() => import("./components/fileExplorer"));
+const FrontPage = lazy(() => import("./components/FrontPage"));
+const HomeComponents = lazy(() => import("./components/HomeComponents"));
+const TermsAndConditions = lazy(() => import("./components/TermsAndConditions"));
+const Instructions = lazy(() => import("./components/Instructions"));
+
+axios.defaults.withCredentials = true;
 
 export default function App() {
   const [userData, setUserData] = useState(null);
@@ -36,7 +39,7 @@ export default function App() {
   const checkSession = async () => {
     try {
       const response = await axios.get(
-        `${process.env.REACT_APP_BACKEND_URL}/en/checkSessionEndpoint`,
+        `${BACKEND_URL}/en/checkSessionEndpoint`,
       );
       if (response.data) {
         setUserData(response.data);
@@ -51,10 +54,11 @@ export default function App() {
     }
   };
   if (loading) {
-    return <div>Loading...</div>;
+    return <PageLoader label="Loading..." />;
   }
   return (
     <BrowserRouter>
+      <Suspense fallback={<PageLoader label="Loading page..." />}>
       <Routes>
         <Route
           path="/hrmain/:projid"
@@ -238,9 +242,9 @@ export default function App() {
               <FrontPage />
             )
           }
-          exact
         />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

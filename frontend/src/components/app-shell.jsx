@@ -1,0 +1,126 @@
+import { useNavigate } from "react-router-dom";
+import { LogOut, ChevronDown } from "lucide-react";
+import { Brand } from "./brand";
+import { ThemeToggle } from "./theme-toggle";
+import { Button } from "./ui/button";
+import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+
+function initialsOf(name = "") {
+  const parts = name.trim().split(/\s+/);
+  if (!parts[0]) return "S";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+export function AppTopbar({ user, onLogout, nav = [], active }) {
+  const navigate = useNavigate();
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+        <Brand />
+        {nav.length > 0 && (
+          <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Primary">
+            {nav.map((item) => (
+              <Button
+                key={item.key}
+                variant={active === item.key ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => navigate(item.to)}
+                className="rounded-full font-medium"
+              >
+                {item.icon}
+                {item.label}
+              </Button>
+            ))}
+          </nav>
+        )}
+        <div className="ml-auto flex items-center gap-1.5">
+          <ThemeToggle />
+          {user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2">
+                  <Avatar className="h-8 w-8 ring-2 ring-primary/20">
+                    {user.photo ? <AvatarImage src={user.photo} alt={user.name} /> : null}
+                    <AvatarFallback className="bg-brand-gradient text-xs font-bold text-white">
+                      {initialsOf(user.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="hidden max-w-[140px] truncate text-sm font-medium md:block">
+                    {user.name || "Account"}
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 rounded-xl">
+                <DropdownMenuLabel>
+                  <div className="flex flex-col">
+                    <span className="truncate text-sm font-semibold">{user.name}</span>
+                    {user.email && <span className="truncate text-xs text-muted-foreground">{user.email}</span>}
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {nav.map((item) => (
+                  <DropdownMenuItem key={item.key} onClick={() => navigate(item.to)} className="lg:hidden">
+                    {item.icon}
+                    {item.label}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem onClick={onLogout} className="text-destructive focus:text-destructive">
+                  <LogOut className="h-4 w-4" />
+                  Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => navigate("/SignIn")} className="rounded-full">
+                Sign in
+              </Button>
+              <Button size="sm" onClick={() => navigate("/wru")} className="rounded-full shadow-lg shadow-indigo-600/25">
+                Get started
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+      {nav.length > 0 && (
+        <div className="border-t border-border/60 px-4 py-2 lg:hidden">
+          <div className="flex gap-1.5 overflow-x-auto">
+            {nav.map((item) => (
+              <Button
+                key={item.key}
+                variant={active === item.key ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => navigate(item.to)}
+                className="shrink-0 rounded-full"
+              >
+                {item.icon}
+                {item.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+export function AppShell({ user, onLogout, nav, active, children, wide = false }) {
+  return (
+    <div className="min-h-screen bg-[radial-gradient(1200px_400px_at_50%_-80px,oklch(0.4889_0.2178_277.04/0.12),transparent),radial-gradient(900px_320px_at_90%_0px,oklch(0.6549_0.1819_275.87/0.1),transparent)] dark:bg-[radial-gradient(1200px_400px_at_50%_-80px,oklch(0.6549_0.1819_275.87/0.14),transparent)]">
+      <AppTopbar user={user} onLogout={onLogout} nav={nav} active={active} />
+      <main className={`mx-auto w-full px-4 py-6 sm:px-6 sm:py-8 ${wide ? "max-w-[1400px]" : "max-w-7xl"}`}>
+        {children}
+      </main>
+    </div>
+  );
+}

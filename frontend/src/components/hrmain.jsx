@@ -1,546 +1,473 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import './hr-page.css';
-import Header from './hrheader';
-import Filters from './filters';
-import './studentcard.css';
-import axios from 'axios';
-import StudentData from './StudentData';
-import ProjectPortfolio from './ProjectPortfolio';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import axios from "axios";
 import {
-    faArrowLeft,
-    faArrowRight,
-    faUser,
-} from '@fortawesome/free-solid-svg-icons';
-import { useParams, useNavigate } from 'react-router-dom';
-import HomePage from './HomePage';
-import NothingHere from './nothinghere';
-import ProjectCard from './ProjectCard';
+  Search,
+  Compass,
+  Bookmark,
+  BookmarkCheck,
+  Users,
+  ArrowLeft,
+  ArrowRight,
+  LogOut,
+  Sparkles,
+  TrendingUp,
+  Building2,
+} from "lucide-react";
+import { useParams, useNavigate } from "react-router-dom";
+import { AppShell } from "./app-shell";
+import Header from "./hrheader";
+import Filters from "./filters";
+import StudentData from "./StudentData";
+import ProjectPortfolio from "./ProjectPortfolio";
+import HomePage from "./HomePage";
+import NothingHere from "./nothinghere";
+import ProjectCard from "./ProjectCard";
+import { Card, CardContent } from "./ui/card";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import { Badge } from "./ui/badge";
+import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
+import { PageHeader } from "./brand";
+import { BACKEND_URL } from "../lib/backend";
+import { cn } from "../lib/utils";
+
+const POPULAR_SEARCHES = [
+  "Web development",
+  "Artificial Intelligence",
+  "Healthcare",
+  "Cyber Security",
+];
 
 function HRMAIN({ checkSession }) {
-    const navigate = useNavigate();
-    const expiredRef = useRef(false);
-    const [display, setDisplay] = useState(0);
-    const [students, setStudents] = useState([]);
-    const [receivedData, setReceivedData] = useState({
-        category: 'Any',
-        college_name: 'Any',
-        sort_by: 'Upload Date',
-        order: false,
-    });
-    const [, setSearchData] = useState({
-        type: 'Project Search',
-        search: '',
-    });
-    const [isProfileVisible, setIsProfileVisible] = useState(false);
-    const [projects, setProjects] = useState([]);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(0);
-    const [sendDataToStudent, setSendDataToStudent] = useState(null);
-    const [hrdetails, setHrdetails] = useState([]);
-    const [isSiderVisible, setIsSiderVisible] = useState(false);
-    const [bodyGridColumn, setBodyGridColumn] = useState('span 2');
-    const [, setstack] = useState([[0]]);
-    const toggleDashboard1 = () => {
-        setIsProfileVisible((prevState) => !prevState);
-    };
+  const navigate = useNavigate();
+  const expiredRef = useRef(false);
+  const [display, setDisplay] = useState(0);
+  const [students, setStudents] = useState([]);
+  const [receivedData, setReceivedData] = useState({ category: "Any", college_name: "Any", sort_by: "Upload Date", order: false });
+  const [, setSearchData] = useState({ type: "Project Search", search: "" });
+  const [isProfileVisible, setIsProfileVisible] = useState(false);
+  const [projects, setProjects] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [sendDataToStudent, setSendDataToStudent] = useState(null);
+  const [hrdetails, setHrdetails] = useState([]);
+  const [isSiderVisible, setIsSiderVisible] = useState(false);
+  const [, setBodyGridColumn] = useState("span 2");
+  const [, setstack] = useState([[0]]);
+  const [query, setQuery] = useState("");
+  const [searchType, setSearchType] = useState("Project Search");
+  const [savedIds, setSavedIds] = useState([]);
 
-    const FilterData = useCallback((data) => {
-        updateReceivedData(data);
-        setCurrentPage(1);
-    }, []);
+  const toggleDashboard1 = () => setIsProfileVisible((p) => !p);
 
-    const handleDomainClick = async (data) => {
-        const response = await axios.get(
-            `${process.env.REACT_APP_BACKEND_URL}/en/getdomainbyclick?term=${data}`
-        );
-        setProjects(response.data);
-        setDisplay(6);
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack.push([6, data]);
-            return newStack;
-        });
-    };
-
-    const CategoryData = useCallback((data) => {
-        updatesearchData(data);
-        setCurrentPage(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    const updatesearchData = (data) => {
-        if (data.search !== '') {
-            if (data.type === 'Project Search') {
-                handlesearch(data.search);
-            } else if (data.type === 'Student Search') {
-                handlestusearch(data.search);
-            }
-        }
-        setSearchData((prevData) => ({ ...prevData, ...data }));
-    };
-
-    const handlestusearch = async (data) => {
-        try {
-            const queryString = `?type=${'Student Search'}&search=${data}`;
-            const response = await axios.get(
-                `${process.env.REACT_APP_BACKEND_URL}/en/hrmainsearch${queryString}`
-            );
-            setDisplay(3);
-            setstack((prevStack) => {
-                const newStack = [...prevStack];
-                newStack.push([3, data]);
-                return newStack;
-            });
-            setStudents(response.data);
-        } catch (error) {
-            console.error('Error fetching data:', error);
-        }
-    };
-
-    const updateReceivedData = (data) => {
-        setReceivedData((prevData) => ({ ...prevData, ...data }));
-    };
-
-    let { projid } = useParams();
-
-    const openproject = async (data) => {
-        setDisplay(1);
-        setSendDataToStudent(data);
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack.push([1, data]);
-            return newStack;
-        });
-    };
-
-    const openstuinfo = async (data) => {
-        setDisplay(4);
-        setSendDataToStudent(data);
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack.push([4, data]);
-            return newStack;
-        });
-    };
-
-    const fetchData = async () => {
-        try {
-            if (projid) {
-                const response = await axios.get(
-                    `${process.env.REACT_APP_BACKEND_URL}/en/validateurl?projid=${projid}`
-                );
-                if (response.data === 1) {
-                    openproject(projid);
-                } else if (response.data === 2) {
-                    openstuinfo(projid);
-                } else {
-                    navigate('/hrmain');
-                }
-            } else {
-                const queryParams = new URLSearchParams({
-                    ...receivedData,
-                    page: currentPage,
-                });
-                const response = await axios.get(
-                    `${process.env.REACT_APP_BACKEND_URL}/en/projects?${queryParams}`
-                );
-                setProjects(response.data.list);
-                setTotalPages(response.data.total_pages);
-                setDisplay(response.data.display);
-                setstack((prevStack) => {
-                    const newStack = [...prevStack];
-                    newStack.push([2, queryParams]);
-                    return newStack;
-                });
-            }
-        } catch (error) {
-            console.error('Error fetching data:', error);
-        }
-    };
-
-    const handlesearch = async (inputData) => {
-        try {
-            const response = await axios.get(
-                `${process.env.REACT_APP_BACKEND_URL}/en/getsearchbyclick?term=${inputData}`
-            );
-            const data = response.data;
-            setDisplay(6);
-            setstack((prevStack) => {
-                const newStack = [...prevStack];
-                newStack.push([6, inputData]);
-                return newStack;
-            });
-            setProjects(data);
-        } catch (error) {
-            console.error('Error fetching suggestions:', error);
-        }
-    };
-
-    const handleOptionClick = (inputval) => {
-        fetchData();
-    };
-
-    const handleNextPage = () => {
-        if (currentPage < totalPages) {
-            setCurrentPage((prevPage) => prevPage + 1);
-        }
-    };
-
-    const handlePreviousPage = () => {
-        if (currentPage > 1) {
-            setCurrentPage((prevPage) => prevPage - 1);
-        }
-    };
-
-    const killpage = () => {
-        if (projid) {
-            navigate('/');
-        } else {
-            setDisplay(2);
-            setSendDataToStudent(null);
-        }
-    };
-
-    const ShowBookmarks = async () => {
-        const response = await axios.get(
-            `${process.env.REACT_APP_BACKEND_URL}/en/getbookmarks`
-        );
-        setDisplay(3);
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack.push([3, 1, 'bookmark']);
-            return newStack;
-        });
-        setStudents(response.data);
-    };
-
-    const handlehrdetail = async () => {
-        try {
-            const response = await axios.get(
-                `${process.env.REACT_APP_BACKEND_URL}/en/gethrdetails`
-            );
-            const data = response.data;
-            setHrdetails(data);
-        } catch (error) {
-            console.error('error occurred:', error);
-        }
-    };
-
-    const deletesession = async () => {
-        try {
-            await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/deletesession`
-            );
-            await checkSession();
-        } catch (error) {
-            console.error('Error deleting session:', error);
-        }
-    };
-
-    useEffect(() => {
-        if (display === 2) {
-            fetchData();
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [receivedData, currentPage]);
-
-    useEffect(() => {
-        if (projid) {
-            fetchData();
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [projid]);
-
-    useEffect(() => {
-        const intervalId = setInterval(async () => {
-            try {
-                const response = await axios.get(
-                    `${process.env.REACT_APP_BACKEND_URL}/checksessionexpiry`
-                );
-                if (response.data === 0 && !expiredRef.current) {
-                    expiredRef.current = true;
-                    try {
-                        clearInterval(intervalId);
-                        await checkSession();
-                        navigate('/', {
-                            replace: true,
-                            state: { sessionExpired: true },
-                        });
-                    } catch (error) {
-                    }
-                }
-            } catch (error) {
-                console.error('Error checking session expiry:', error);
-            }
-        }, 10000);
-
-        return () => clearInterval(intervalId);
-    }, [checkSession, navigate]);
-
-    const toggleDashboard = () => {
-        setIsSiderVisible((prevState) => !prevState);
-        setBodyGridColumn((prevState) =>
-            prevState === 'span 1' ? 'span 2' : 'span 1'
-        );
-    };
-    const stackclear = () => {
-        setDisplay(0);
-        setstack([[0]]);
-    };
-    const stackexplore = () => {
-        fetchData();
-    };
-    return (
-        <div className='body19'>
-            <Header
-                takedata={CategoryData}
-                handlehrdetail={handlehrdetail}
-                toggleDashboard1={toggleDashboard1}
-                toggleDashboard={toggleDashboard}
-            />
-            <div
-                className='content14 no-print'
-                id='sider4'
-                style={{ display: isSiderVisible ? 'block' : 'none' }}
-            >
-                <div
-                    className='option1'
-                    id='option'
-                    onClick={() => stackclear()}
-                >
-                    <p>Home</p>
-                </div>
-                <div
-                    className='option2'
-                    id='option'
-                    onClick={() => stackexplore()}
-                >
-                    <p>Explore</p>
-                </div>
-                <div
-                    className='option3'
-                    id='option'
-                    onClick={() => ShowBookmarks()}
-                >
-                    <p>Bookmarks</p>
-                </div>
-            </div>
-
-            <div
-                className={`pbox no-print ${
-                    isProfileVisible ? 'unblurred-content' : ''
-                }`}
-                style={{ display: isProfileVisible ? 'block' : 'none' }}
-            >
-                <div className='two'>
-                    <div className='pp'>
-                        <div className='pphoto'>
-                            <FontAwesomeIcon
-                                icon={faUser}
-                                className='profileset-icon1'
-                            />
-                        </div>
-                    </div>
-                    <p>{hrdetails.hr_name}</p>
-                </div>
-                <div className='pelement'>
-                    <div className='para'>
-                        <p>{hrdetails.email_address}</p>
-                    </div>
-                    <div className='para'>
-                        <p>{hrdetails.company_name}</p>
-                    </div>
-                    <hr />
-                    <div className='logout' onClick={() => deletesession()}>
-                        <p>
-                            LogOut
-                            <span>
-                                <i className='fas fa-sign-out-alt'></i>
-                            </span>
-                        </p>
-                    </div>
-                </div>
-            </div>
-            <div
-                className={`bodyy121 ${
-                    isProfileVisible ? 'blur-background' : ''
-                }`}
-                style={{ gridColumn: bodyGridColumn }}
-            >
-                {display === 0 ? (
-                    <HomePage
-                        handleOptionClick={handleOptionClick}
-                        handleDomainClick={handleDomainClick}
-                        handleclick={openproject}
-                    />
-                ) : (
-                    <>
-                        {display === 1 ? (
-                            <ProjectPortfolio
-                                studata={sendDataToStudent}
-                                dis={killpage}
-                                openstuinfo={openstuinfo}
-                            />
-                        ) : display === 6 ? (
-                            <div>
-                                <div className='sbackbutton'>
-                                    <p onClick={() => setDisplay(0)}>
-                                        <span>&#8592;</span>Go Back
-                                    </p>
-                                </div>
-
-                                {projects.map((suggestion) => (
-                                    <div
-                                        key={suggestion._id}
-                                        className='grid-item1'
-                                    >
-                                        <div>
-                                            <div
-                                                onClick={() =>
-                                                    openproject(suggestion._id)
-                                                }
-                                            >
-                                                <ProjectCard
-                                                    projinfo={suggestion}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : display === 3 ? (
-                            <div>
-                                <div className='sbackbutton'>
-                                    <p onClick={() => setDisplay(0)}>
-                                        <span>&#8592;</span>Go Back
-                                    </p>
-                                </div>
-                                <div className='grid-container1'>
-                                    {students.map((student, index) => (
-                                        <div key={index} className='grid-item1'>
-                                            <div>
-                                                <div className='user-cardSC'>
-                                                    <div className='user-card-imgSC'>
-                                                        <img
-                                                            src={`${process.env.REACT_APP_BACKEND_URL}/en/image/${student.photo}`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }}
-                                                            alt=''
-                                                        />
-                                                    </div>
-                                                    <div
-                                                        className='user-card-infoSC'
-                                                        onClick={() =>
-                                                            openstuinfo(
-                                                                student._id
-                                                            )
-                                                        }
-                                                    >
-                                                        <h2>
-                                                            {
-                                                                student.student_name
-                                                            }
-                                                        </h2>
-                                                        <p>
-                                                            <span>Email:</span>
-                                                            {
-                                                                student.email_address
-                                                            }
-                                                        </p>
-                                                        <p>
-                                                            <span>
-                                                                college:
-                                                            </span>
-                                                            {
-                                                                student.college_name
-                                                            }
-                                                        </p>
-                                                        <p>
-                                                            <span>
-                                                                Languages known:
-                                                            </span>
-                                                            {student.skills
-                                                                ? student.skills.toString()
-                                                                : 'None'}
-                                                        </p>
-                                                        <p>
-                                                            <span>
-                                                                project count:
-                                                            </span>
-                                                            {student.projects
-                                                                ?.length || 0}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        ) : display === 4 ? (
-                            <StudentData
-                                studata={sendDataToStudent}
-                                dis={killpage}
-                                openproject={openproject}
-                                isSiderVisible={isSiderVisible}
-                                toggleDashboard={toggleDashboard}
-                            />
-                        ) : display === 2 ? (
-                            <div>
-                                <Filters sendDataToParent={FilterData} />
-                                <div className='sbackbutton'>
-                                    <p onClick={() => setDisplay(0)}>
-                                        <span>&#8592;</span>Go Back
-                                    </p>
-                                </div>
-
-                                {projects.map((suggestion) => (
-                                    <div
-                                        key={suggestion._id}
-                                        className='grid-item1'
-                                    >
-                                        <div
-                                            onClick={() => {
-                                                openproject(suggestion._id);
-                                            }}
-                                        >
-                                            <ProjectCard
-                                                projinfo={suggestion}
-                                            />
-                                        </div>
-                                    </div>
-                                ))}
-
-                                <div className='navbuttons1'>
-                                    {currentPage > 1 && (
-                                        <button
-                                            className='prevbutton1'
-                                            onClick={handlePreviousPage}
-                                        >
-                                            <FontAwesomeIcon
-                                                icon={faArrowLeft}
-                                            />
-                                        </button>
-                                    )}
-                                    {currentPage < totalPages && (
-                                        <button
-                                            className='nextbutton1'
-                                            onClick={handleNextPage}
-                                        >
-                                            <FontAwesomeIcon
-                                                icon={faArrowRight}
-                                            />
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        ) : (
-                            <NothingHere />
-                        )}
-                    </>
-                )}
-            </div>
-        </div>
+  const toggleBookmark = (e, id) => {
+    e.stopPropagation();
+    setSavedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
+  };
+
+  const FilterData = useCallback((data) => {
+    updateReceivedData(data);
+    setCurrentPage(1);
+  }, []);
+
+  const handleDomainClick = async (data) => {
+    const response = await axios.get(`${BACKEND_URL}/en/getdomainbyclick?term=${encodeURIComponent(data)}`);
+    setProjects(response.data);
+    setDisplay(6);
+    setstack((prev) => [...prev, [6, data]]);
+  };
+
+  const CategoryData = useCallback((data) => {
+    updatesearchData(data);
+    setCurrentPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const updatesearchData = (data) => {
+    if (data.search !== "") {
+      if (data.type === "Project Search") handlesearch(data.search);
+      else if (data.type === "Student Search") handlestusearch(data.search);
+    }
+    setSearchData((prev) => ({ ...prev, ...data }));
+  };
+
+  const handlestusearch = async (data) => {
+    try {
+      const queryString = `?type=${encodeURIComponent("Student Search")}&search=${encodeURIComponent(data)}`;
+      const response = await axios.get(`${BACKEND_URL}/en/hrmainsearch${queryString}`);
+      setDisplay(3);
+      setstack((prev) => [...prev, [3, data]]);
+      setStudents(response.data);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+    }
+  };
+
+  const updateReceivedData = (data) => setReceivedData((prev) => ({ ...prev, ...data }));
+
+  const { projid } = useParams();
+
+  const openproject = async (data) => {
+    setDisplay(1);
+    setSendDataToStudent(data);
+    setstack((prev) => [...prev, [1, data]]);
+  };
+
+  const openstuinfo = async (data) => {
+    setDisplay(4);
+    setSendDataToStudent(data);
+    setstack((prev) => [...prev, [4, data]]);
+  };
+
+  const fetchData = async () => {
+    try {
+      if (projid) {
+        const response = await axios.get(`${BACKEND_URL}/en/validateurl?projid=${projid}`);
+        if (response.data === 1) openproject(projid);
+        else if (response.data === 2) openstuinfo(projid);
+        else navigate("/hrmain");
+      } else {
+        const queryParams = new URLSearchParams({ ...receivedData, page: currentPage });
+        const response = await axios.get(`${BACKEND_URL}/en/projects?${queryParams}`);
+        setProjects(response.data.list);
+        setTotalPages(response.data.total_pages);
+        setDisplay(response.data.display);
+        setstack((prev) => [...prev, [2, queryParams]]);
+      }
+    } catch (error) {
+      console.error("Error fetching data:", error);
+    }
+  };
+
+  const handlesearch = async (inputData) => {
+    try {
+      const response = await axios.get(`${BACKEND_URL}/en/getsearchbyclick?term=${encodeURIComponent(inputData)}`);
+      setDisplay(6);
+      setstack((prev) => [...prev, [6, inputData]]);
+      setProjects(response.data);
+    } catch (error) {
+      console.error("Error fetching suggestions:", error);
+    }
+  };
+
+  const handleOptionClick = () => fetchData();
+  const handleNextPage = () => { if (currentPage < totalPages) setCurrentPage((p) => p + 1); };
+  const handlePreviousPage = () => { if (currentPage > 1) setCurrentPage((p) => p - 1); };
+
+  const killpage = () => {
+    if (projid) navigate("/");
+    else { setDisplay(2); setSendDataToStudent(null); }
+  };
+
+  const ShowBookmarks = async () => {
+    const response = await axios.get(`${BACKEND_URL}/en/getbookmarks`);
+    setDisplay(3);
+    setstack((prev) => [...prev, [3, 1, "bookmark"]]);
+    setStudents(response.data);
+  };
+
+  const handlehrdetail = async () => {
+    try {
+      const response = await axios.get(`${BACKEND_URL}/en/gethrdetails`);
+      setHrdetails(response.data);
+    } catch (error) {
+      console.error("error occurred:", error);
+    }
+  };
+
+  const deletesession = async () => {
+    try {
+      await axios.post(`${BACKEND_URL}/en/deletesession`);
+      await checkSession();
+    } catch (error) {
+      console.error("Error deleting session:", error);
+    }
+  };
+
+  useEffect(() => {
+    if (display === 2) fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [receivedData, currentPage]);
+
+  useEffect(() => {
+    if (projid) fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projid]);
+
+  useEffect(() => {
+    const intervalId = setInterval(async () => {
+      try {
+        const response = await axios.get(`${BACKEND_URL}/checksessionexpiry`);
+        if (response.data === 0 && !expiredRef.current) {
+          expiredRef.current = true;
+          try {
+            clearInterval(intervalId);
+            await checkSession();
+            navigate("/", { replace: true, state: { sessionExpired: true } });
+          } catch (error) {}
+        }
+      } catch (error) {
+        console.error("Error checking session expiry:", error);
+      }
+    }, 10000);
+    return () => clearInterval(intervalId);
+  }, [checkSession, navigate]);
+
+  const toggleDashboard = () => {
+    setIsSiderVisible((p) => !p);
+    setBodyGridColumn((p) => (p === "span 1" ? "span 2" : "span 1"));
+  };
+  const stackclear = () => { setDisplay(0); setstack([[0]]); };
+  const stackexplore = () => fetchData();
+
+  const submitSearch = () => {
+    if (!query.trim()) return;
+    if (searchType === "Project Search") handlesearch(query);
+    else handlestusearch(query);
+  };
+
+  const runPopularSearch = (term) => {
+    setQuery(term);
+    handlesearch(term);
+  };
+
+  const nav = [
+    { key: "explore", label: "Explore", icon: <Compass className="h-4 w-4" />, to: "/hrmain" },
+    { key: "bookmarks", label: "Bookmarks", icon: <Bookmark className="h-4 w-4" />, to: "/hrmain" },
+    { key: "students", label: "Students", icon: <Users className="h-4 w-4" />, to: "/hrmain" },
+  ];
+  const activeKey = display === 3 ? "bookmarks" : display === 4 ? "students" : "explore";
+
+  const renderStudentGrid = (list) => (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {list.map((student, index) => {
+        const saved = savedIds.includes(student._id);
+        return (
+          <Card key={index} className="card-lift group cursor-pointer" onClick={() => openstuinfo(student._id)}>
+            <CardContent className="flex gap-3 pt-6">
+              <Avatar className="h-14 w-14 shrink-0 ring-1 ring-border">
+                <AvatarImage src={`${BACKEND_URL}/en/image/${student.photo}`} alt="" />
+                <AvatarFallback className="bg-brand-gradient text-sm font-bold text-white">
+                  {(student.student_name || "ST").slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display truncate font-semibold">{student.student_name}</h2>
+                <p className="truncate text-xs text-muted-foreground">{student.email_address}</p>
+                <p className="truncate text-xs text-muted-foreground">{student.college_name}</p>
+                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                  Skills: {student.skills ? student.skills.toString() : "None"}
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <Badge variant="secondary">Projects: {student.projects?.length || 0}</Badge>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={(e) => toggleBookmark(e, student._id)}
+                    aria-label={saved ? "Remove bookmark" : "Bookmark student"}
+                    aria-pressed={saved}
+                    className={cn("ml-auto h-8 w-8 rounded-full", saved && "text-primary")}
+                  >
+                    {saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+
+  const renderProjectGrid = (list) => (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {list.map((s) => {
+        const saved = savedIds.includes(s._id);
+        return (
+          <div key={s._id} className="card-lift relative rounded-xl">
+            <button onClick={() => openproject(s._id)} className="block w-full text-left outline-none">
+              <ProjectCard projinfo={s} />
+            </button>
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={(e) => toggleBookmark(e, s._id)}
+              aria-label={saved ? "Remove bookmark" : "Bookmark project"}
+              aria-pressed={saved}
+              className="absolute right-3 top-3 h-8 w-8 rounded-full shadow-md"
+            >
+              {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
+            </Button>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const inSearchView = display === 0 || display === 2 || display === 6 || display === 3;
+
+  return (
+    <div className="min-h-screen bg-muted/30">
+      <Header takedata={CategoryData} handlehrdetail={handlehrdetail} toggleDashboard1={toggleDashboard1} toggleDashboard={toggleDashboard} />
+      <AppShell
+        user={hrdetails?.hr_name ? { name: hrdetails.hr_name, email: hrdetails.email_address } : null}
+        onLogout={deletesession}
+        nav={nav}
+        active={activeKey}
+        wide
+      >
+        {isProfileVisible && hrdetails?.hr_name && (
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="bg-brand-gradient grid h-10 w-10 place-items-center rounded-xl text-white shadow-lg shadow-indigo-600/25">
+                <Building2 className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-display font-semibold">{hrdetails.hr_name}</p>
+                <p className="text-sm text-muted-foreground">{hrdetails.email_address}</p>
+                <p className="text-sm text-muted-foreground">{hrdetails.company_name}</p>
+              </div>
+            </div>
+            <button onClick={deletesession} className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-destructive hover:underline sm:self-auto">
+              <LogOut className="h-4 w-4" /> Log out
+            </button>
+          </div>
+        )}
+
+        {inSearchView && (
+          <Card className="bg-brand-gradient mb-4 overflow-hidden border-0 text-white shadow-xl shadow-indigo-600/20">
+            <CardContent className="relative px-5 py-6 sm:px-7">
+              <div
+                className="pointer-events-none absolute inset-0 opacity-30"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(480px 200px at 85% 0%, rgba(255,255,255,0.35), transparent), radial-gradient(360px 200px at 5% 100%, rgba(255,255,255,0.18), transparent)",
+                }}
+              />
+              <div className="relative">
+                <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-white/70">
+                  <Sparkles className="h-3.5 w-3.5" /> Talent search
+                </p>
+                <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                  Find your next <span className="underline decoration-white/40 underline-offset-4">hire</span>
+                </h1>
+                <p className="mt-1 max-w-xl text-sm text-white/80">
+                  Search verified student projects and profiles across colleges.
+                </p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <Select value={searchType} onValueChange={setSearchType}>
+                    <SelectTrigger className="border-white/25 bg-white/15 text-white hover:bg-white/20 sm:w-[190px] [&>span]:text-white [&_svg]:text-white/70">
+                      <SelectValue placeholder="Search type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Project Search">Project Search</SelectItem>
+                      <SelectItem value="Student Search">Student Search</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-200" />
+                    <Input
+                      placeholder={searchType === "Project Search" ? "Search for projects, skills, domains..." : "Search for students, colleges, skills..."}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
+                      className="border-white/25 bg-white/15 pl-9 text-white placeholder:text-indigo-100/70 focus-visible:ring-white/50"
+                    />
+                  </div>
+                  <Button onClick={submitSearch} className="rounded-full bg-white text-indigo-700 shadow-lg hover:bg-white/90">
+                    <Search className="h-4 w-4" /> Search
+                  </Button>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1 text-white/70">
+                    <TrendingUp className="h-3.5 w-3.5" /> Popular:
+                  </span>
+                  {POPULAR_SEARCHES.map((term) => (
+                    <button
+                      key={term}
+                      onClick={() => runPopularSearch(term)}
+                      className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-white/25"
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {inSearchView && (
+          <div className="mb-4">
+            <Tabs value={display === 3 ? "bookmarks" : display === 0 ? "home" : "explore"} className="w-full">
+              <TabsList className="rounded-full">
+                <TabsTrigger value="home" onClick={stackclear} className="rounded-full">Home</TabsTrigger>
+                <TabsTrigger value="explore" onClick={stackexplore} className="rounded-full">Explore</TabsTrigger>
+                <TabsTrigger value="bookmarks" onClick={ShowBookmarks} className="rounded-full">
+                  <Bookmark className="mr-1 h-3.5 w-3.5" /> Bookmarks
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+        )}
+
+        {display === 0 ? (
+          <HomePage handleOptionClick={handleOptionClick} handleDomainClick={handleDomainClick} handleclick={openproject} />
+        ) : display === 1 ? (
+          <ProjectPortfolio studata={sendDataToStudent} dis={killpage} openstuinfo={openstuinfo} />
+        ) : display === 6 ? (
+          <div className="space-y-4">
+            <PageHeader
+              eyebrow="Results"
+              title="Search results"
+              description={projects.length ? `${projects.length} project(s) found` : "Search projects by keyword"}
+              actions={<Button variant="outline" size="sm" onClick={() => setDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
+            />
+            {projects.length === 0 ? <NothingHere title="No matches" description="Try a different keyword or popular search above." /> : renderProjectGrid(projects)}
+          </div>
+        ) : display === 3 ? (
+          <div className="space-y-4">
+            <PageHeader
+              eyebrow="Shortlist"
+              title="Students"
+              description={`${students.length} profile(s)`}
+              actions={<Button variant="outline" size="sm" onClick={() => setDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
+            />
+            {students.length === 0 ? <NothingHere title="No students yet" description="Saved students and search results will appear here." /> : renderStudentGrid(students)}
+          </div>
+        ) : display === 4 ? (
+          <StudentData studata={sendDataToStudent} dis={killpage} openproject={openproject} isSiderVisible={isSiderVisible} toggleDashboard={toggleDashboard} />
+        ) : display === 2 ? (
+          <div className="space-y-4">
+            <Filters sendDataToParent={FilterData} />
+            <PageHeader
+              eyebrow="Catalog"
+              title="Explore projects"
+              description={projects.length ? `${projects.length} project(s) on this page` : "Browse every project"}
+              actions={<Button variant="outline" size="sm" onClick={() => setDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
+            />
+            {projects.length === 0 ? <NothingHere title="No projects" description="Try clearing the filters." /> : renderProjectGrid(projects)}
+            <div className="flex items-center gap-2">
+              {currentPage > 1 && <Button variant="outline" size="sm" onClick={handlePreviousPage} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Prev</Button>}
+              {currentPage < totalPages && <Button variant="outline" size="sm" onClick={handleNextPage} className="rounded-full">Next <ArrowRight className="h-4 w-4" /></Button>}
+            </div>
+          </div>
+        ) : (
+          <NothingHere />
+        )}
+      </AppShell>
+    </div>
+  );
 }
 
 export default HRMAIN;

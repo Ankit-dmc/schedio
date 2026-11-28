@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import './signin.css';
+import { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { faCircleCheck } from '@fortawesome/free-solid-svg-icons';
+import { ArrowRight, Mail } from 'lucide-react';
+import { AuthLayout } from './auth-layout';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Alert, AlertDescription } from './ui/alert';
+import { Spinner } from './ui/spinner';
+import { BACKEND_URL } from "../lib/backend";
 
 export default function SignUp() {
-    const year = new Date().getFullYear();
     const navigate = useNavigate();
+    const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         username: '',
     });
@@ -17,15 +22,20 @@ export default function SignUp() {
     );
     const handleSubmit = async (event) => {
         event.preventDefault();
-        const response = await axios.post(
-            `${process.env.REACT_APP_BACKEND_URL}/en/signup`,
-            formData
-        );
-        if (response.data.message === 'User Already Exists') {
-            setErrorMessage('User Already Exists');
-        } else {
-            const mailid = response.data.mail;
-            navigate(`/Check-email/${mailid}`);
+        setLoading(true);
+        try {
+            const response = await axios.post(
+                `${BACKEND_URL}/en/signup`,
+                formData
+            );
+            if (response.data.message === 'User Already Exists') {
+                setErrorMessage('User Already Exists');
+            } else {
+                const mailid = response.data.mail;
+                navigate(`/Check-email/${mailid}`);
+            }
+        } finally {
+            setLoading(false);
         }
     };
     const handleInputChange = (event) => {
@@ -35,100 +45,59 @@ export default function SignUp() {
         });
     };
 
-    const handleLogoClick = () => {
-        navigate('/');
-    };
-
-    const handleTitleClick = () => {
-        navigate('/');
-    };
     return (
-        <div className='abc15'>
-            <div className='content115' id='header15'>
-                <div className='header-logo15'>
-                    <div className='lll22'>
-                        <div className='logo15'>
-                            <img alt=""
-                                src='../Plogo.png'
-                                style={{
-                                    width: '35px',
-                                    height: 'auto',
-                                    paddingTop: '0px',
-                                }}
-                                onClick={handleLogoClick}
-                            />
-                        </div>
-                        <div className='title15' onClick={handleTitleClick}>
-                            <p>Schedio</p>
-                        </div>
+        <AuthLayout
+            title="Create your student account"
+            description="Enter your email — we'll send a verification link to continue."
+            footer={
+                <>
+                    Already have an account?{' '}
+                    <Link to="/SignIn" className="font-medium text-primary hover:underline">
+                        Log in
+                    </Link>
+                    <div className="mt-2">
+                        By signing up you accept our{' '}
+                        <Link to="/t&c" className="underline">
+                            Terms and conditions
+                        </Link>
                     </div>
-                </div>
-            </div>
-            <div className='content115' id='sider15'>
-                <div className='sider-slogan15'>
-                    <p>From Concept to Completion</p>
-                </div>
-                <div className='sider-contents15'>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Code empowers evolution
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Where Imagination meets Achievement
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        From Cool Concepts to Epic Realities
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Innovate through scripting
-                    </p>
-                </div>
-            </div>
-            <div className='content115' id='bodyy15'>
-                <div id='body-content15'>
-                    <p className='create15'>Create your account</p>
-
-                    <form onSubmit={handleSubmit}>
-                        <input
-                            className='username15'
-                            type='email'
-                            name='username'
-                            placeholder='Email'
-                            title='min lenth 4 should contain special charecter'
+                </>
+            }
+        >
+            {errorMessage && (
+                <Alert variant="destructive">
+                    <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+            )}
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="username">Email</Label>
+                    <div className="relative">
+                        <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            id="username"
+                            type="email"
+                            name="username"
+                            placeholder="you@example.com"
+                            title="min lenth 4 should contain special charecter"
                             minLength={3}
                             value={formData.username}
                             onChange={handleInputChange}
                             required
-                            autoComplete='username'
+                            autoComplete="username"
+                            className="pl-9"
                         />
-                        <br />
-                        <button type='submit'>
-                            Next <i className='fa-solid fa-arrow-right'></i>
-                        </button>
-                    </form>
-                </div>
-                <div className='err15'>
-                    {errorMessage && <p>{errorMessage}</p>}
-                </div>
-                <div className='sighnup15'>
-                    <p>
-                        Already have an account? <Link to='/SignIn'>Login</Link>
+                    </div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                        Use your personal or college email. The verification link expires — check spam too.
                     </p>
                 </div>
-                <div className='terms15'>
-                    <hr />
-                    <p>
-                        By signing-up in you are accepting
-                        <br /> <Link to='/t&c'>Terms and conditions</Link>
-                    </p>
-                </div>
-                <div className='copyrights'>
-                    <p>Copyright © {year}</p>
-                </div>
-            </div>
-        </div>
+                <Button type="submit" className="w-full rounded-full" disabled={loading}>
+                    {loading && <Spinner className="mr-2" />}
+                    {loading ? 'Sending link…' : 'Continue'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }

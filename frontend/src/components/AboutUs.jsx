@@ -1,78 +1,122 @@
-import React from "react";
-import "./AboutUs.css"
+import { Link } from "react-router-dom";
+import { Mail, Target, Workflow, Users, ArrowRight } from "lucide-react";
+import { Brand, PageHeader } from "./brand";
+import { ThemeToggle } from "./theme-toggle";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { BACKEND_URL } from "../lib/backend";
 
-const AboutUs=()=>{
-    return(
-        <div className="Aucontainer">
-                <div className="Auheader">
-                  <h1>About Us</h1>
-                  
+const team = ["Nithin", "Vishnu", "Hrishita", "Naga Sai", "Florence", "Sanjeeva"];
+
+const sections = [
+    {
+        icon: Target,
+        title: "Our Mission",
+        body: "At Schedio, we are on a mission to revolutionize project collaboration. We strive to empower individuals and teams to unleash their creativity by providing a user-friendly and efficient platform for uploading, managing, and collaborating on projects.",
+    },
+    {
+        icon: Workflow,
+        title: "How It Works",
+        body: "Schedio simplifies the project management process. Upload your projects, collaborate with team members, and achieve your goals seamlessly. Our platform offers advanced tools and features designed to enhance your project management experience.",
+    },
+];
+
+const AboutUs = () => {
+    return (
+        <div className="flex min-h-screen flex-col bg-background">
+            <header className="glass sticky top-0 z-40 border-b border-border/60">
+                <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+                    <Brand />
+                    <div className="flex items-center gap-1.5">
+                        <ThemeToggle />
+                        <Button variant="ghost" size="sm" asChild className="rounded-full">
+                            <Link to="/SignIn">Sign in</Link>
+                        </Button>
+                        <Button size="sm" asChild className="rounded-full shadow-lg shadow-indigo-600/25">
+                            <Link to="/wru">Sign up</Link>
+                        </Button>
+                    </div>
                 </div>
-          
-                <div className="Ausection">
-                  <h3>Our Mission</h3>
-                  <p>
-                    At Schedio, we are on a mission to revolutionize project collaboration. We strive to empower
-                    individuals and teams to unleash their creativity by providing a user-friendly and efficient platform for
-                    uploading, managing, and collaborating on projects.
-                  </p>
+            </header>
+            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+                <PageHeader
+                    eyebrow="About Schedio"
+                    title="Talent you can verify"
+                    description="We connect students, colleges and recruiters around real, explorable project work."
+                    backTo="/"
+                    actions={
+                        <Button asChild className="rounded-full">
+                            <Link to="/wru">Get started <ArrowRight className="h-4 w-4" /></Link>
+                        </Button>
+                    }
+                />
+                <div className="mb-4 flex justify-start">
+                    <Badge variant="secondary" className="rounded-full">Our story</Badge>
                 </div>
-          
-                <div className="Ausection">
-                  <h3>How It Works</h3>
-                  <p>
-                    Schedio simplifies the project management process. Upload your projects, collaborate with team
-                    members, and achieve your goals seamlessly. Our platform offers advanced tools and features designed to
-                    enhance your project management experience.
-                  </p>
+                <div className="grid gap-4 md:grid-cols-2">
+                    {sections.map((s) => (
+                        <Card key={s.title} className="card-lift rounded-2xl border-border/70 shadow-lg shadow-indigo-600/[0.05]">
+                            <CardHeader>
+                                <div className="bg-brand-gradient mb-2 grid h-10 w-10 place-items-center rounded-xl text-white shadow-lg shadow-indigo-600/25">
+                                    <s.icon className="h-5 w-5" />
+                                </div>
+                                <CardTitle className="font-display text-lg">{s.title}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <CardDescription className="leading-relaxed">{s.body}</CardDescription>
+                            </CardContent>
+                        </Card>
+                    ))}
                 </div>
-          
-                <div className="Ausection">
-                  <h3>Meet Our Team</h3>
-                  <div className="Auteam-section">
-                    <div className="Auteam-member">
-                      <img src={`${process.env.REACT_APP_BACKEND_URL}/en/image/65e55060fbd8d3ee2b6f1045`} alt="Team Member 1" width="120" height="120" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }} />
-                      <p>Nithin</p>
-                      
-                    </div>
-                    <div className="Auteam-member">
-                      <img src={`${process.env.REACT_APP_BACKEND_URL}/en/image/65e55060fbd8d3ee2b6f1045`} alt="Team Member 2" width="120" height="120" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }} />
-                      <p>Vishnu</p>
-                    
-                    </div>
-                    <div className="Auteam-member">
-                      <img src={`${process.env.REACT_APP_BACKEND_URL}/en/image/65e55060fbd8d3ee2b6f1045`} alt="Team Member: Hrishita" width="120" height="120" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }} />
-                      <p>Hrishita</p>
-                    
-                    </div>
-                    <div className="Auteam-member">
-                      <img src={`${process.env.REACT_APP_BACKEND_URL}/en/image/65e55060fbd8d3ee2b6f1045`} alt="Team Member: Naga Sai" width="120" height="120" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }} />
-                      <p>Naga Sai</p>
-                    
-                    </div>
-                    <div className="Auteam-member">
-                      <img src={`${process.env.REACT_APP_BACKEND_URL}/en/image/65e55060fbd8d3ee2b6f1045`} alt="Team Member: Florence" width="120" height="120" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }} />
-                      <p>Florence</p>
-                    
-                    </div>
-                    <div className="Auteam-member">
-                      <img src={`${process.env.REACT_APP_BACKEND_URL}/en/image/65e55060fbd8d3ee2b6f1045`} alt="Team Member: Sanjeeva" width="120" height="120" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }} />
-                      <p>Sanjeeva</p>
-                    
-                    </div>
-                  
-                  </div>
-                </div>
-          
-                <div className="Ausection contact-info">
-                  <h3>Contact Us</h3>
-                  <p>
-                    If you have any questions or feedback, we'd love to hear from you. Contact us at{' '}
-                    <a href="mailto:teamschedio@gmail.com">teamschedio@gmail.com</a>
-                  </p>
-                </div>
-              </div>
-    )
-}
+
+                <Card className="card-lift mt-4 rounded-2xl border-border/70">
+                    <CardHeader>
+                        <div className="mb-2 grid h-10 w-10 place-items-center rounded-xl bg-primary/10">
+                            <Users className="h-5 w-5 text-primary" />
+                        </div>
+                        <CardTitle className="font-display text-lg">Meet our team</CardTitle>
+                        <CardDescription>Built by engineers, for engineers.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-6">
+                            {team.map((name) => (
+                                <div key={name} className="flex flex-col items-center gap-2 text-center">
+                                    <Avatar className="h-16 w-16 ring-2 ring-primary/15">
+                                        <AvatarImage
+                                            src={`${BACKEND_URL}/en/image/65e55060fbd8d3ee2b6f1045`}
+                                            alt={`Team Member: ${name}`}
+                                            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }}
+                                        />
+                                        <AvatarFallback className="bg-brand-gradient font-semibold text-white">{name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                                    </Avatar>
+                                    <p className="text-sm font-medium">{name}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="mt-4 rounded-2xl border-border/70 bg-muted/40">
+                    <CardContent className="flex flex-col items-center gap-3 p-6 text-center sm:flex-row sm:justify-between sm:text-left">
+                        <div>
+                            <h3 className="font-display font-semibold">Contact us</h3>
+                            <p className="text-sm text-muted-foreground">
+                                Questions or feedback? We&apos;d love to hear from you.
+                            </p>
+                        </div>
+                        <Button variant="outline" asChild className="rounded-full">
+                            <a href="mailto:teamschedio@gmail.com">
+                                <Mail className="h-4 w-4" />
+                                teamschedio@gmail.com
+                            </a>
+                        </Button>
+                    </CardContent>
+                </Card>
+            </main>
+        </div>
+    );
+};
 
 export default AboutUs;

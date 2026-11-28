@@ -1,232 +1,315 @@
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
-import './sp.css';
-import { GoLink } from 'react-icons/go';
-import NothingHere from './nothinghere';
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
+  Check,
+  Download,
+  Link2,
+  FolderKanban,
+  Layers,
+  Compass,
+} from "lucide-react";
+import { PageHeader } from "./brand";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
+import { Separator } from "./ui/separator";
+import { EmptyState } from "./ui/empty-state";
+import { BACKEND_URL } from "../lib/backend";
 
 export default function StudentData({
-    dis,
-    isSiderVisible,
-    toggleDashboard,
-    openproject,
-    ...props
+  dis,
+  isSiderVisible,
+  toggleDashboard,
+  openproject,
+  ...props
 }) {
-    const projid = props.studata;
-    const [bookmark, setbookmark] = useState(0);
-    const [showCopyMessage, setShowCopyMessage] = useState(false);
-    const exit = async () => {
-        dis();
-    };
-    const handleDownload = async () => {
-        if (isSiderVisible) {
-            await toggleDashboard();
-        }
-        alert(
-            'Please enable background graphics in more settings for better output.'
-        );
-        window.print();
-    };
-    const share = async () => {
-        navigator.clipboard
-            .writeText(`${process.env.REACT_APP_BACKEND_URL}/hrmain/${projid}`)
-            .then(() => {
-                setShowCopyMessage(true);
-            })
-            .catch((err) => {
-                console.error('Failed to copy: ', err);
-            });
-    };
-    const togglebookmark = async () => {
-        if (bookmark === 1) {
-            const response = await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/removebookmark`,
-                { data: projid }
-            );
-            if (response.data === 'success') {
-                setbookmark(0);
-            }
-        } else {
-            const response = await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/addbookmark`,
-                { data: projid }
-            );
-            if (response.data === 'success') {
-                setbookmark(1);
-            }
-        }
-    };
-    useEffect(() => {
-        const checkbookmark = async () => {
-            const response = await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/checkbookmark`,
-                { data: projid }
-            );
-            setbookmark(response.data);
-        };
-        checkbookmark();
-    }, [projid]);
-    let [studata, setstudata] = useState('null');
-    let [projects, setprojects] = useState([]);
-    useEffect(() => {
-        const fetchData = async () => {
-            const response = await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/getstudendata`,
-                { data: projid }
-            );
-            setstudata(response.data);
-        };
+  const projid = props.studata;
+  const [bookmark, setbookmark] = useState(0);
+  const [showCopyMessage, setShowCopyMessage] = useState(false);
 
-        fetchData();
-    }, [projid]);
-    useEffect(() => {
-        const fetchprojdata = async () => {
-            const response = await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/fetchprojdata`,
-                { data: studata.projects }
-            );
-            setprojects(response.data);
-        };
-        fetchprojdata();
-    }, [studata]);
-    return (
-        <div className='sprofile'>
-            <div className='sbuttons no-print'>
-                <div className='stubutton'>
-                    <div className='bookmark'>
-                        <div
-                            style={{ color: 'aliceblue' }}
-                            className='nby'
-                            onClick={() => togglebookmark()}
-                        >
-                            <p>
-                                Bookmark{' '}
-                                <span>
-                                    {bookmark === 0 ? '\u2606' : '\u2605'}
-                                </span>
-                            </p>
-                        </div>
-                        <div
-                            style={{ color: 'aliceblue' }}
-                            className='nby'
-                            onClick={() => handleDownload()}
-                        >
-                            <p>
-                                Download <span>&#11123;</span>
-                            </p>
-                        </div>
-                    </div>
-                    <div className='exit'>
-                        <div
-                            style={{ color: 'aliceblue' }}
-                            className='nbu'
-                            onClick={() => share()}
-                        >
-                            <p>
-                                {showCopyMessage === false
-                                    ? 'Copy Link '
-                                    : 'Link Copied'}
-                                <GoLink />
-                            </p>
-                        </div>
-                        <div
-                            style={{ color: 'aliceblue' }}
-                            className='nbu'
-                            onClick={() => exit()}
-                        >
-                            <p>
-                                Exit <span>&#x2715;</span>
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div className='studetails1'>
-                <div className='sdetails1'>
-                    <div className='probackground'></div>
-                    <div className='sphoto'>
-                        {studata.photo && (
-                            <img
-                                src={`${process.env.REACT_APP_BACKEND_URL}/en/image/${studata.photo}`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }}
-                                alt='Profile'
-                            />
-                        )}
-                    </div>
-                    <div className='sname1'>
-                        <p>{studata.student_name}</p>
-                        <p>{studata.email_address}</p>
-                        <p>{studata.college_name}</p>
-                        <p>{studata.field_name}</p>
-                    </div>
-                </div>
-                <div className='sprojects1'>
-                    <div className='sprojectdetails'>
-                        <p>No. of Projects:{studata.projects?.length || 0}</p>
-                        <h4>Active Domains worked for</h4>
-                        <ul>
-                            {studata.Domains && studata.Domains.length > 0 ? (
-                                studata.Domains.map((domain, index) => (
-                                    <li key={index}>{domain}</li>
-                                ))
-                            ) : (
-                                <li>None</li>
-                            )}
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div className='sbio'>
-                <div className='stubio'>
-                    <p>{studata.Description}</p>
-                </div>
-            </div>
-            <div className='stuskill'>
-                <div className='sskill'>
-                    <div>
-                        <h4>Skills:</h4>
-                        <ul>
-                            {studata.skills &&
-                            Array.isArray(studata.skills) &&
-                            studata.skills.length > 0 ? (
-                                studata.skills.map((skill, index) => (
-                                    <li key={index}>{skill}</li>
-                                ))
-                            ) : (
-                                <li>None</li>
-                            )}
-                        </ul>
-                    </div>
-                </div>
-            </div>
-            <div className='spro'>
-                <div className='spro1'>
-                    <h3>PROJECTS</h3>
-                </div>
-            </div>
-            {projects.length > 0 ? (
-                projects.map((project, index) => (
-                    <div
-                        className='project-card1'
-                        key={index}
-                        onClick={() => openproject(project._id)}
-                    >
-                        <div className='cardpart1'>
-                            <img
-                                className='profile-picture1'
-                                src={`${process.env.REACT_APP_BACKEND_URL}/en/image/${project.photo}`} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/Plogo.png'; }}
-                                alt='Profile'
-                            />
-                            <div className='pdiscript1'>
-                                <p>{project.Description}</p>
-                            </div>
-                        </div>
-                        <div className='pname1'>
-                            <p>{project.Project_Name}</p>
-                        </div>
-                    </div>
-                ))
-            ) : (
-                <NothingHere />
-            )}
-        </div>
+  const exit = async () => {
+    dis();
+  };
+  const handleDownload = async () => {
+    if (isSiderVisible && toggleDashboard) {
+      await toggleDashboard();
+    }
+    alert(
+      "Please enable background graphics in more settings for better output."
     );
+    window.print();
+  };
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/hrmain/${projid}`
+      );
+      setShowCopyMessage(true);
+    } catch (err) {
+      console.error("Failed to copy: ", err);
+    }
+  };
+  const togglebookmark = async () => {
+    if (bookmark === 1) {
+      const response = await axios.post(
+        `${BACKEND_URL}/en/removebookmark`,
+        { data: projid }
+      );
+      if (response.data === "success") {
+        setbookmark(0);
+      }
+    } else {
+      const response = await axios.post(
+        `${BACKEND_URL}/en/addbookmark`,
+        { data: projid }
+      );
+      if (response.data === "success") {
+        setbookmark(1);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const checkbookmark = async () => {
+      const response = await axios.post(
+        `${BACKEND_URL}/en/checkbookmark`,
+        { data: projid }
+      );
+      setbookmark(response.data);
+    };
+    checkbookmark();
+  }, [projid]);
+
+  const [studata, setstudata] = useState("null");
+  const [projects, setprojects] = useState([]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const response = await axios.post(
+        `${BACKEND_URL}/en/getstudendata`,
+        { data: projid }
+      );
+      setstudata(response.data);
+    };
+
+    fetchData();
+  }, [projid]);
+
+  useEffect(() => {
+    const fetchprojdata = async () => {
+      const response = await axios.post(
+        `${BACKEND_URL}/en/fetchprojdata`,
+        { data: studata.projects }
+      );
+      setprojects(response.data);
+    };
+    fetchprojdata();
+  }, [studata]);
+
+  const photo = studata?.photo
+    ? `${BACKEND_URL}/en/image/${studata.photo}`
+    : null;
+  const name = studata?.student_name || "Student";
+  const initials = String(name).trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+  const domains = Array.isArray(studata?.Domains) ? studata.Domains : [];
+  const skillList = Array.isArray(studata?.skills) ? studata.skills : [];
+
+  const stats = [
+    { icon: FolderKanban, label: "Projects", value: studata?.projects?.length || 0 },
+    { icon: Compass, label: "Domains", value: domains.length },
+    { icon: Layers, label: "Skills", value: skillList.length },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Student profile"
+        title={name}
+        description={studata?.email_address || "Student profile"}
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={togglebookmark} className="rounded-full">
+              {bookmark === 1 ? (
+                <BookmarkCheck className="h-4 w-4" />
+              ) : (
+                <Bookmark className="h-4 w-4" />
+              )}
+              {bookmark === 1 ? "Bookmarked" : "Bookmark"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleDownload} className="rounded-full">
+              <Download className="h-4 w-4" />
+              Download
+            </Button>
+            <Button variant="outline" size="sm" onClick={share} className="rounded-full">
+              {showCopyMessage ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Link2 className="h-4 w-4" />
+              )}
+              {showCopyMessage ? "Link Copied" : "Copy Link"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
+              <ArrowLeft className="h-4 w-4" />
+              Exit
+            </Button>
+          </>
+        }
+      />
+
+      <Card className="overflow-hidden rounded-2xl">
+        <div className="bg-brand-gradient relative h-24 sm:h-28">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-40"
+            style={{
+              backgroundImage:
+                "radial-gradient(500px 200px at 15% 0%, rgba(255,255,255,.22), transparent), radial-gradient(420px 180px at 90% 100%, rgba(255,255,255,.14), transparent)",
+            }}
+          />
+        </div>
+        <CardContent className="pb-6">
+          <div className="-mt-10 flex flex-col gap-4 sm:flex-row sm:items-end">
+            <Avatar className="h-20 w-20 border-4 border-background shadow-lg">
+              {photo ? <AvatarImage src={photo} alt="Profile" /> : null}
+              <AvatarFallback className="bg-brand-gradient text-xl font-bold text-white">{initials}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display truncate text-xl font-bold tracking-tight sm:text-2xl">{name}</h2>
+              <p className="truncate text-sm text-muted-foreground">{studata?.email_address}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {studata?.college_name && (
+                  <Badge variant="secondary" className="rounded-full">{studata.college_name}</Badge>
+                )}
+                {studata?.field_name && (
+                  <Badge variant="outline" className="rounded-full">{studata.field_name}</Badge>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-3 gap-2">
+            {stats.map((s) => (
+              <div key={s.label} className="flex items-center gap-2.5 rounded-xl bg-muted/40 px-3 py-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-card ring-1 ring-border/60">
+                  <s.icon className="h-4 w-4 text-primary" />
+                </span>
+                <span className="min-w-0">
+                  <span className="font-display block text-base font-bold leading-none">{s.value}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{s.label}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="rounded-2xl">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-display flex items-center gap-2 text-base">
+              <Compass className="h-4 w-4 text-primary" />
+              Active domains
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {domains.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {domains.map((domain, index) => (
+                  <Badge key={index} variant="secondary" className="rounded-full">
+                    {domain}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">None</p>
+            )}
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-display flex items-center gap-2 text-base">
+              <Layers className="h-4 w-4 text-primary" />
+              Skills
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {skillList.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {skillList.map((skill, index) => (
+                  <Badge key={index} variant="outline" className="rounded-full">
+                    {skill}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">None</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {studata?.Description && (
+        <Card className="rounded-2xl">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-display text-base">Bio</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {studata.Description}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="space-y-3">
+        <h3 className="font-display text-lg font-semibold tracking-tight">
+          Projects {projects.length > 0 ? `(${projects.length})` : ""}
+        </h3>
+        <Separator />
+        {projects.length > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map((project, index) => (
+              <Card
+                key={project._id || index}
+                className="card-lift cursor-pointer overflow-hidden rounded-2xl"
+                onClick={() => openproject && openproject(project._id)}
+              >
+                <div className="bg-brand-gradient relative aspect-video w-full overflow-hidden">
+                  <img
+                    src={`${BACKEND_URL}/en/image/${project.photo}`}
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                    alt={project.Project_Name || "Profile"}
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <span className="font-display absolute inset-0 grid place-items-center text-2xl font-bold text-white">
+                    {(project.Project_Name || "P").slice(0, 2).toUpperCase()}
+                  </span>
+                </div>
+                <CardContent className="space-y-1.5 p-4">
+                  <p className="font-display truncate text-sm font-semibold">
+                    {project.Project_Name}
+                  </p>
+                  {project.Description && (
+                    <p className="line-clamp-2 text-sm text-muted-foreground">
+                      {project.Description}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="No projects"
+            description="This student has not published any projects yet."
+          />
+        )}
+      </div>
+    </div>
+  );
 }

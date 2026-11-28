@@ -19,9 +19,10 @@ const RAPIDAPI_URL = `https://${RAPIDAPI_HOST}/plagiarism`;
 
 
 const mongoURI = url;
-const databaseName = process.env.DB_NAME || 'hackathon';
 
-// Create a MongoClient without the poolSize option
+// Use the database from the connection string (same db the Mongoose models
+// use). Do NOT fall back to a hardcoded name: uploads and reads must share
+// one database or media becomes unservable (C3).
 const client = new MongoClient(mongoURI);
 
 let db;
@@ -39,7 +40,7 @@ async function connectWithRetry() {
         operation.attempt(async () => {
             try {
                 await client.connect();
-                db = client.db(databaseName);
+                db = client.db();
                 resolve();
             } catch (err) {
                 if (operation.retry(err)) {
@@ -56,10 +57,27 @@ connectWithRetry().catch((error) => {
     console.error('MongoDB connection error:', error);
 });
 
+// Max sizes (bytes) enforced server-side on uploads.
+const MAX_UPLOAD_TOTAL_BYTES = 12 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 2000;
+const MAX_ZIP_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 15 * 1024 * 1024;
+const MAX_TEAM_MEMBERS = 20;
+const MAX_EXTRA_PHOTOS = 10;
+
+const approxBase64Bytes = (b64) =>
+    typeof b64 === 'string' ? Math.floor(b64.length * 3 / 4) : 0;
+
 const details = async (req, res) => {
     try {
         if (!db) {
             throw new Error('MongoDB connection not established.');
+        }
+        // Only signed-in college accounts may publish projects (H2).
+        const uploaderMail = req.session ? req.session.loggedInemail : undefined;
+        const uploaderCollege = req.session ? req.session.loggedInCollege : undefined;
+        if (!uploaderMail || req.session.typeofuser !== 1 || !uploaderCollege) {
+            return res.status(401).json({ error: 'College sign-in required' });
         }
 
         const {
@@ -81,21 +99,54 @@ const details = async (req, res) => {
                 .status(400)
                 .json({ error: 'Title, description and domain are required' });
         }
-        const teamList = Array.isArray(teams) ? teams : [];
+        const teamList = Array.isArray(teams) ? teams.slice(0, MAX_TEAM_MEMBERS) : [];
         const languageList = Array.isArray(languages) ? languages : [];
-        const photoList = Array.isArray(photos) ? photos : [];
+        const photoList = Array.isArray(photos) ? photos.slice(0, MAX_EXTRA_PHOTOS) : [];
         let photoIds = [];
         let videoId;
         let profilePhotoId;
         let fileId;
 
-        let updatedTeams = teamList.map((student) => {
-            return {
-                id: new mongoose.Types.ObjectId(student._id),
-                stuname: student.student_name,
-            };
-        });
-        let studentIds = updatedTeams.map((ite) => ite.id);
+        // Server-side total-size guard (base64 payloads, H4).
+        const totalBytes =
+            approxBase64Bytes(file) +
+            approxBase64Bytes(video) +
+            approxBase64Bytes(profilePhoto) +
+            photoList.reduce((n, p) => n + approxBase64Bytes(p), 0);
+        if (totalBytes > MAX_UPLOAD_TOTAL_BYTES) {
+            return res.status(413).json({ error: 'Upload exceeds size limit' });
+        }
+
+        // Trust-but-verify: every team member must exist AND belong to the
+        // uploader's college (H2). Unverified ids are rejected, not attached.
+        let updatedTeams = [];
+        let studentIds = [];
+        if (teamList.length > 0) {
+            const rawIds = [];
+            for (const student of teamList) {
+                if (student && ObjectId.isValid(student._id)) {
+                    rawIds.push(new mongoose.Types.ObjectId(student._id));
+                }
+            }
+            if (rawIds.length !== teamList.length) {
+                return res.status(400).json({ error: 'Invalid team member id' });
+            }
+            const verified = await Student.find({
+                _id: { $in: rawIds },
+                college_name: uploaderCollege,
+            }).select('student_name');
+            if (verified.length !== rawIds.length) {
+                return res.status(403).json({
+                    error: 'Team members must belong to your college',
+                });
+            }
+            const nameById = new Map(verified.map((s) => [String(s._id), s.student_name]));
+            updatedTeams = rawIds.map((id) => ({
+                id,
+                stuname: nameById.get(String(id)),
+            }));
+            studentIds = rawIds;
+        }
 
         // Upload file to GridFS
         const uploadFile = async (data, name) => {
@@ -217,6 +268,9 @@ const details = async (req, res) => {
 const getFile = async (req, res) => {
     const fileId = req.body.data;
     try {
+        if (!req.session || !req.session.loggedInemail) {
+            return res.status(401).send('Sign-in required');
+        }
         if (!db) {
             throw new Error('MongoDB connection not established.');
         }
@@ -235,17 +289,35 @@ const getFile = async (req, res) => {
         const downloadStream = bucket.openDownloadStream(new ObjectId(fileId));
 
         let data = [];
+        let streamed = 0;
+        let tooLarge = false;
         downloadStream.on('data', (chunk) => {
+            streamed += chunk.length;
+            if (streamed > MAX_ZIP_TOTAL_BYTES) {
+                tooLarge = true;
+                downloadStream.destroy();
+                return;
+            }
             data.push(chunk);
         });
 
         downloadStream.on('end', async () => {
             try {
+                if (tooLarge) {
+                    return res.status(413).send('Archive too large');
+                }
                 const buffer = Buffer.concat(data);
+                if (buffer.length > MAX_ZIP_TOTAL_BYTES) {
+                    return res.status(413).send('Archive too large');
+                }
                 const zip = new AdmZip(buffer);
                 const zipEntries = zip.getEntries();
+                if (zipEntries.length > MAX_ZIP_ENTRIES) {
+                    return res.status(413).send('Archive has too many files');
+                }
                 const folderStructure = getFolderStructure(zipEntries);
                 const fileContents = {};
+                let extracted = 0;
                 zipEntries.forEach((zipEntry) => {
                     const textFileExtensions = [
                         '.txt', '.csv', '.json', '.xml', '.yml', '.md',
@@ -260,6 +332,13 @@ const getFile = async (req, res) => {
                         )
                     ) {
                         const fileContentsBuffer = zipEntry.getData();
+                        if (fileContentsBuffer.length > MAX_ZIP_FILE_BYTES) {
+                            return; // skip oversized file, keep the rest
+                        }
+                        extracted += fileContentsBuffer.length;
+                        if (extracted > MAX_ZIP_TOTAL_BYTES) {
+                            return;
+                        }
                         const contents = fileContentsBuffer.toString('utf8');
                         fileContents[zipEntry.entryName] = contents;
                     }
@@ -278,8 +357,19 @@ const getFile = async (req, res) => {
         });
 
         downloadStream.on('error', (error) => {
+            if (tooLarge) {
+                if (!res.headersSent) {
+                    return res.status(413).send('Archive too large');
+                }
+                return;
+            }
             console.error('Error fetching file:', error);
             res.status(500).send(`Error fetching file ${filename}`);
+        });
+        downloadStream.on('close', () => {
+            if (tooLarge && !res.headersSent) {
+                res.status(413).send('Archive too large');
+            }
         });
     } catch (error) {
         console.error('Error fetching file content:', error);
@@ -383,6 +473,12 @@ const checkPlagiarism = checkPlagarism;
 
 const getPhoto = async (req, res) => {
     try {
+        if (!req.session || !req.session.loggedInemail) {
+            return res.status(401).json({ message: 'Sign-in required' });
+        }
+        if (!db) {
+            return res.status(503).json({ message: 'Storage not ready' });
+        }
         const photoId = req.body.photoId; // Your photoId
         const bucket = new GridFSBucket(db);
 
@@ -407,6 +503,11 @@ const getPhoto = async (req, res) => {
         // Read output to browser
 
         const downloadStream = bucket.openDownloadStream(fileId);
+        downloadStream.on('error', () => {
+            if (!res.headersSent) {
+                res.status(404).json({ message: 'File not found' });
+            }
+        });
         downloadStream.pipe(res);
     } catch (error) {
         console.error('Error getting photo:', error);
@@ -421,6 +522,15 @@ const uploadProfilePhoto = async (req, res) => {
     }
     if (!ObjectId.isValid(userId)) {
       return res.status(400).json({ success: false, message: 'Invalid user id' });
+    }
+    // Only the signed-in owner may change their own photo (C2).
+    const ownerMail = req.session ? req.session.loggedInemail : undefined;
+    if (!ownerMail) {
+      return res.status(401).json({ success: false, message: 'Sign-in required' });
+    }
+    const owner = await Student.findOne({ email_address: ownerMail }).select('_id');
+    if (!owner || String(owner._id) !== String(userId)) {
+      return res.status(403).json({ success: false, message: 'Not your profile' });
     }
     let buffer;
     try {
@@ -473,6 +583,15 @@ const updateDescription = async (req, res) => {
             req.body;
         if (!userId || !ObjectId.isValid(userId)) {
             return res.status(400).send('Invalid user id.');
+        }
+        // Only the signed-in owner may edit their own profile (C2).
+        const ownerMail = req.session ? req.session.loggedInemail : undefined;
+        if (!ownerMail) {
+            return res.status(401).send('Sign-in required.');
+        }
+        const owner = await Student.findOne({ email_address: ownerMail }).select('_id');
+        if (!owner || String(owner._id) !== String(userId)) {
+            return res.status(403).send('Not your profile.');
         }
         const student = await Student.findById(userId);
         if (!student) {

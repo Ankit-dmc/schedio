@@ -1,11 +1,8 @@
-import React from 'react';
-import './Loading.css';
+import React from "react";
+import { PageLoader } from "./ui/spinner";
+
 const Loading = () => {
-  return (
-    <div className="loading-container">
-      <div className="loading-spinner"></div>
-    </div>
-  );
+  return <PageLoader label="Loading your workspace..." />;
 };
 
 export default Loading;

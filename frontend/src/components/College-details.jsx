@@ -1,17 +1,20 @@
-import React from 'react';
 import { useState } from 'react';
-import './collegelogin-page.css';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { faCircleCheck } from '@fortawesome/free-solid-svg-icons';
+import { ArrowRight, Building2, Search } from 'lucide-react';
+import { AuthLayout } from './auth-layout';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Alert, AlertDescription } from './ui/alert';
+import { Spinner } from './ui/spinner';
+import { BACKEND_URL } from "../lib/backend";
 
 export default function CollegeDetails({ setUserData }) {
-    const year = new Date().getFullYear();
-
     const [term1, setTerm1] = useState('');
     const [suggestions1, setSuggestions1] = useState([]);
+    const [loading, setLoading] = useState(false);
     const [error] = useState();
     const navigate = useNavigate();
     const handleInputChange = async (event) => {
@@ -24,7 +27,7 @@ export default function CollegeDetails({ setUserData }) {
 
         try {
             const response = await axios.get(
-                `${process.env.REACT_APP_BACKEND_URL}/en/college-details?term1=${term1}`
+                `${BACKEND_URL}/en/college-details?term1=${encodeURIComponent(term1)}`
             );
             const data = response.data;
             setSuggestions1(data);
@@ -33,10 +36,11 @@ export default function CollegeDetails({ setUserData }) {
         }
     };
     const submit = async () => {
+        setLoading(true);
         try {
             const collegevalue = term1;
             const response = await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/college-details`,
+                `${BACKEND_URL}/en/college-details`,
                 { college: collegevalue }
             );
             if (response.data.message === 'user saved') {
@@ -49,6 +53,8 @@ export default function CollegeDetails({ setUserData }) {
             }
         } catch (error) {
             console.error('Error navigating:', error);
+        } finally {
+            setLoading(false);
         }
     };
     const handleSuggestionClick = (suggestion1) => {
@@ -56,114 +62,65 @@ export default function CollegeDetails({ setUserData }) {
         setSuggestions1([]);
     };
 
-    const handleLogoClick = () => {
-        navigate('/');
-    };
-
-    const handleTitleClick = () => {
-        navigate('/');
-    };
-
     return (
-        <div className='abc8'>
-            <div className='content18' id='header8'>
-                <div className='header-logo8'>
-                    <div className='logo8'>
-                        <img alt=""
-                            src='../Plogo.png'
-                            style={{
-                                width: '35px',
-                                height: 'auto',
-                                paddingTop: '0px',
-                            }}
-                            onClick={handleLogoClick}
+        <AuthLayout
+            title="Link your college"
+            description="Search for your college so your projects get verified under it."
+            footer={
+                <>
+                    By signing up you accept our{' '}
+                    <Link to="/t&c" className="underline">
+                        Terms and conditions
+                    </Link>
+                </>
+            }
+        >
+            {error && (
+                <Alert variant="destructive">
+                    <AlertDescription>{error}</AlertDescription>
+                </Alert>
+            )}
+            <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
+                <div className="relative space-y-2">
+                    <Label htmlFor="collegeInput">Organization name</Label>
+                    <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            type="text"
+                            id="collegeInput"
+                            placeholder="Start typing your college name…"
+                            minLength="3"
+                            name="college"
+                            value={term1}
+                            onChange={handleInputChange}
+                            required
+                            autoComplete="off"
+                            className="pl-9"
                         />
                     </div>
-                    <div className='title8' onClick={handleTitleClick}>
-                        <p>project</p>
-                    </div>
-                </div>
-            </div>
-
-            <div className='content18' id='sider8'>
-                <div className='sider-slogan8'>
-                    <p>From Concept to Completion</p>
-                </div>
-                <div className='sider-contents8'>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Code empowers evolution
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Where Imagination meets Achievement
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        From Cool Concepts to Epic Realities
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Innovate through scripting
-                    </p>
-                </div>
-            </div>
-            <div className='content18' id='bodyy8'>
-                <div id='body-content8'>
-                    <p className='create8'>Enter your Organization name</p>
-
-                    <form onSubmit={(e) => e.preventDefault()}>
-                        <div className='z'>
-                            <input
-                                className='collegename8'
-                                type='text'
-                                id='collegeInput'
-                                placeholder='college name'
-                                minlength='3'
-                                name='college'
-                                value={term1}
-                                onChange={handleInputChange}
-                                required
-                            />
-                            <br />
-
-                            <div id='suggestions8'>
-                                {suggestions1.map((suggestion1, index) => (
-                                    <p
-                                        key={index}
-                                        className='suggestion8'
-                                        onClick={() =>
-                                            handleSuggestionClick(suggestion1)
-                                        }
-                                    >
-                                        {suggestion1}
-                                    </p>
-                                ))}
-                            </div>
+                    {suggestions1.length > 0 && (
+                        <div className="absolute z-10 max-h-52 w-full overflow-auto rounded-xl border border-border/70 bg-popover shadow-xl">
+                            {suggestions1.map((suggestion1, index) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    onClick={() => handleSuggestionClick(suggestion1)}
+                                    className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent"
+                                >
+                                    <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    <span className="truncate">{suggestion1}</span>
+                                </button>
+                            ))}
                         </div>
-                        <br />
-                        <button
-                            type='submit'
-                            value='submit'
-                            className='submit8'
-                            onClick={submit}
-                        >
-                            Next
-                        </button>
-                    </form>
+                    )}
+                    <p className="text-xs text-muted-foreground">If your college isn’t listed, you can continue — we’ll assign “none” for now.</p>
                 </div>
-                <div className='err1505'>{error && <p>{error}</p>}</div>
-                <div className='terms8'>
-                    <hr />
-                    <p>
-                        By signing-up in you are accepting
-                        <br /> <Link to='/t&c'>Terms and conditions</Link>
-                    </p>
-                </div>
-                <div className='copyrights'>
-                    <p>Copyright © {year}</p>
-                </div>
-            </div>
-        </div>
+                <Button type="submit" value="submit" onClick={submit} className="w-full rounded-full" disabled={loading}>
+                    {loading && <Spinner className="mr-2" />}
+                    {loading ? 'Saving…' : 'Continue'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }

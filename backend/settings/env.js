@@ -81,4 +81,7 @@ module.exports = {
     recruiter:recruiter,
     skills:skills,
     url:url,
+    // Fallback avatar for freshly created accounts (override via
+    // DEFAULT_PHOTO_ID if the seed media is ever re-created).
+    DEFAULT_PHOTO_ID: process.env.DEFAULT_PHOTO_ID || '65e55060fbd8d3ee2b6f1045',
 }

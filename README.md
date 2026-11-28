@@ -160,9 +160,18 @@ To run the project locally, follow these steps.
 
    The frontend also needs `REACT_APP_BACKEND_URL=http://localhost:3001`
    (in `frontend/.env`) pointing at the backend.
+   (`VITE_BACKEND_URL` is accepted as a fallback alias.)
 
-4. Start the project (from the `backend/` folder — the `build` script lives there
-   and builds the frontend, then serves it from Express):
+4. Start the project in dev (Vite + Express) — backend and frontend run
+   separately:
+   ```sh
+   # terminal 1 — backend API (http://localhost:3001)
+   cd backend && npm start
+   # terminal 2 — frontend dev server (http://localhost:3000)
+   cd frontend && npm run dev
+   ```
+   Or build + serve everything from Express (the `build` script lives in
+   `backend/` and builds the frontend via Vite, then serves it from Express):
    ```sh
    cd backend && npm run build && node index.js
    ```
@@ -213,13 +222,20 @@ To run the project locally, follow these steps.
    plagarismapi=your-rapidapi-key
    geminiapi=your-gemini-api-key
    url=mongodb://your-connection-url/database-name?retryWrites=true&w=majority
-   FRONTEND_URL=website-url
+   FRONTEND_URL=https://your-frontend-domain
    ```
+
+   > `FRONTEND_URL` must be a full `https://` origin (browsers never send a
+   > bare hostname as `Origin`, so `website-url` without a scheme blocks all
+   > of prod). For split deployments (e.g. Vercel frontend + separate API),
+   > list every browser origin comma-separated. The session cookie is
+   > `SameSite=None; Secure` in production so it works both single-container
+   > (same-origin) and split (cross-origin) over HTTPS.
 
 3. Build the image:
 
    ```sh
-   docker build -f production.Dockerfile --build-arg REACT_APP_BACKEND_URL="website-url" -t app-prod .
+   docker build -f production.Dockerfile --build-arg REACT_APP_BACKEND_URL="https://your-api-domain" -t app-prod .
    ```
 
 4. Run the container:

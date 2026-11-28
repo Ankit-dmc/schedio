@@ -1,11 +1,37 @@
-import React, { useState } from "react";
-import "./wru.css";
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Link, useNavigate, } from "react-router-dom";
-import { faCircleCheck } from '@fortawesome/free-solid-svg-icons';
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, GraduationCap, Building2, Briefcase, Check } from "lucide-react";
+import { AuthLayout } from "./auth-layout";
+import { Button } from "./ui/button";
+import { Card, CardContent } from "./ui/card";
+import { Label } from "./ui/label";
+import { cn } from "../lib/utils";
+
+const roles = [
+    {
+        value: "Individual",
+        title: "Student / Individual",
+        description: "Showcase projects and get hired",
+        icon: GraduationCap,
+        to: "/signup",
+    },
+    {
+        value: "Organization",
+        title: "College / Organization",
+        description: "Manage students, boost placements",
+        icon: Building2,
+        to: "/college-signup",
+    },
+    {
+        value: "Recruiter",
+        title: "Recruiter",
+        description: "Discover verified engineering talent",
+        icon: Briefcase,
+        to: "/hrsignup",
+    },
+];
 
 export default function Category() {
-    const year = new Date().getFullYear()
     const navigate = useNavigate();
     const [formData, setFormData] = useState({
         year: "Individual"
@@ -20,99 +46,82 @@ export default function Category() {
             navigate('/college-signup');
         }
     };
-    const handleInputChange = (event) => {
-        setFormData({
-            ...formData,
-            [event.target.name]: event.target.value
-        });
-    };
-
-    const handleLogoClick = () => {
-        navigate('/');
-    };
-
-    const handleTitleClick = () => {
-        navigate('/');
-    };
-
 
     return (
-        <div className="fakebody9">
-            <div className="content19" id="header9">
-                <div className="header-logo9">
-                    <div className="lll099">
-                        <div className="logo9">
-                            <img alt="Schedio logo" src='../Plogo.png' style={{ width: '35px', height: 'auto', paddingTop: '0px' }} onClick={handleLogoClick} />
-                        </div>
-                        <div className="title9" onClick={handleTitleClick}>
-                            <p>Schedio</p>
-                        </div>
+        <AuthLayout
+            title="Who are you joining as?"
+            description="Pick the account type that fits you — you can’t change this later."
+            footer={
+                <>
+                    Already have an account?{' '}
+                    <Link to="/SignIn" className="font-medium text-primary hover:underline">
+                        Log in
+                    </Link>
+                    <div className="mt-2">
+                        By signing up you accept our{' '}
+                        <Link to="/t&c" className="underline">
+                            Terms and conditions
+                        </Link>
                     </div>
+                </>
+            }
+        >
+            <form onSubmit={handle} className="space-y-4">
+                <div className="grid gap-2.5" role="radiogroup" aria-label="Account type">
+                    {roles.map((r) => {
+                        const selected = formData.year === r.value;
+                        return (
+                            <button
+                                key={r.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={selected}
+                                onClick={() => setFormData({ year: r.value })}
+                                className="text-left outline-none"
+                            >
+                                <Card
+                                    className={cn(
+                                        "card-lift rounded-2xl transition-all",
+                                        selected
+                                            ? "border-primary ring-2 ring-primary/60 shadow-lg shadow-indigo-600/15"
+                                            : "border-border/70 hover:border-primary/40 hover:bg-muted/50"
+                                    )}
+                                >
+                                    <CardContent className="flex items-center gap-3 p-3.5">
+                                        <div className={cn(
+                                            "grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors",
+                                            selected ? "bg-brand-gradient text-white shadow-md shadow-indigo-600/25" : "bg-primary/10 text-primary"
+                                        )}>
+                                            <r.icon className="h-5 w-5" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-semibold">{r.title}</p>
+                                            <p className="truncate text-xs text-muted-foreground">{r.description}</p>
+                                        </div>
+                                        <div
+                                            className={cn(
+                                                "grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors",
+                                                selected ? "border-primary bg-primary text-primary-foreground" : "border-input text-transparent"
+                                            )}
+                                        >
+                                            <Check className="h-3 w-3" />
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </button>
+                        );
+                    })}
                 </div>
-            </div>
-
-            <div className="content19" id="sider9">
-                <div className="sider-slogan9">
-                    <p>
-                        From Concept to Completion
-                    </p>
-                </div>
-                <div className="sider-contents9">
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size="lg" />
-                        Code empowers evolution
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size="lg" />
-                        Where Imagination meets Achievement
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size="lg" />
-                        From Cool Concepts to Epic Realities
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size="lg" />
-                        Innovate through scripting
-                    </p>
-                </div>
-            </div>
-            <div className="content19" id="bodyy9">
-                <div id="body-content9">
-                    <p className="create9">
-                        Create your account
-                    </p>
-                    <p className="select9" style={{ fontSize: "20px", marginTop: "2px", color: "rgb(141, 141, 141)" }}>
-                        select who you are?
-                    </p>
-
-                    <form onSubmit={handle} >
-                        <select name="year" id="college9" placeholder="category" value={formData.year} onChange={handleInputChange} required>
-                            <option value="Individual">Individual</option>
-                            <option value="Organization">Organization</option>
-                            <option value="Recruiter">Recruiter</option>
-                        </select>
-                        <br />
-                        <button type="submit">
-
-                            Next <i className="fa-solid fa-arrow-right" style={{ color: "#417ce1" }}></i>
-
-                        </button>
-                    </form>
-                </div>
-
-                <div className="terms9">
-                    <hr />
-                    <p>
-                        By signing-up in you are accepting
-                        <br /> <Link to='/t&c'>Terms and conditions</Link>
-                    </p>
-                </div>
-                <div className="copyrights">
-                    <p>
-                        Copyright © {year}
-                    </p>
-                </div>
-            </div>
-        </div>
-    )
+                <input type="hidden" name="year" value={formData.year} required />
+                <Label className="sr-only" htmlFor="role-next">Continue</Label>
+                <Button id="role-next" type="submit" className="w-full rounded-full">
+                    Continue as {formData.year === "Individual" ? "student" : formData.year === "Recruiter" ? "recruiter" : "college"}
+                    <ArrowRight className="h-4 w-4" />
+                </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                    Colleges verify students · Recruiters search verified work
+                </p>
+            </form>
+        </AuthLayout>
+    );
 }

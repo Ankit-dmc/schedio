@@ -18,22 +18,41 @@ conn.once("open", () => {
     bucketName: "fs",
   });
 });
+conn.on("error", (err) => {
+  console.error("GridFS connection error:", err.message);
+});
+
+// Escape user input before embedding it in a RegExp.
+const escapeRegExp = (s) =>
+  String(s ?? "").replace(/[!@%^*()_\-=\[\]{}|;':",.<>\/?~`+&#+]/g, "\\$&");
+
+// Strip MongoDB $text search operators from user input (", -, etc.).
+const sanitizeTextSearch = (s) =>
+  String(s ?? "").replace(/["\-+|()\\]/g, " ").replace(/\s+/g, " ").trim();
+
+// Guard for GridFS endpoints: 503 while the connection is still opening.
+const requireGfs = (res) => {
+  if (!gfs) {
+    res.status(503).json({ error: "Storage not ready, try again shortly" });
+    return false;
+  }
+  return true;
+};
 
 //suggest college names
 const getdata = async (req, res) => {
   try {
-    if (req.query.term !== "") {
-      const term = req.query.term;
-      const regex = new RegExp(term, "i");
-      const colleges = await college
-        .find({ college_name: regex })
-        .select("college_name")
-        .limit(4);
-      const suggestions = colleges.map((college) => college.college_name);
-      res.json(suggestions);
-    } else {
-      res.json([]);
+    const raw = req.query.term || "";
+    if (raw.trim() === "") {
+      return res.json([]);
     }
+    const regex = new RegExp(escapeRegExp(raw), "i");
+    const colleges = await college
+      .find({ college_name: regex })
+      .select("college_name")
+      .limit(4);
+    const suggestions = colleges.map((college) => college.college_name);
+    res.json(suggestions);
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch colleges" });
   }
@@ -119,12 +138,17 @@ const collegeprojdisplay = async (req, res) => {
 //pipe image
 const image = async (req, res) => {
   try {
+    if (!requireGfs(res)) return;
     const id = req.params.id;
     if (!id || id.length !== 24) {
       return res.status(400).json({ error: "Invalid image id" });
     }
     const fileId = new mongoose.Types.ObjectId(id);
-    gfs.openDownloadStream(fileId).pipe(res);
+    const stream = gfs.openDownloadStream(fileId);
+    stream.on("error", () => {
+      if (!res.headersSent) res.status(404).json({ error: "File not found" });
+    });
+    stream.pipe(res);
   } catch (error) {
     res.status(500).json({ error: "Failed to load image" });
   }
@@ -132,6 +156,7 @@ const image = async (req, res) => {
 
 const commentimage = async (req, res) => {
   try {
+    if (!requireGfs(res)) return;
     if (!ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ error: "Invalid id" });
     }
@@ -143,7 +168,11 @@ const commentimage = async (req, res) => {
       return res.status(404).json({ error: "Photo not found" });
     }
     const fileId = new mongoose.Types.ObjectId(String(photoid));
-    gfs.openDownloadStream(fileId).pipe(res);
+    const stream = gfs.openDownloadStream(fileId);
+    stream.on("error", () => {
+      if (!res.headersSent) res.status(404).json({ error: "File not found" });
+    });
+    stream.pipe(res);
   } catch (error) {
     res.status(500).json({ error: "Failed to load image" });
   }
@@ -274,19 +303,24 @@ const validateurl = async (req, res) => {
 const tokenizer = new natural.WordTokenizer();
 const getSearchProjects = async (req, res) => {
   try {
-    const term = req.query.term || "";
+    const term = (req.query.term || "").trim();
+    if (term === "") {
+      return res.json([]);
+    }
+    const safe = escapeRegExp(term);
     const tokens = tokenizer.tokenize(term) || [];
+    const safeText = sanitizeTextSearch(tokens.join(" "));
     const partialSearchResults = await projects.find({
       $or: [
-        { Project_Name: { $regex: term, $options: "i" } },
-        { College: { $regex: term, $options: "i" } },
-        { Description: { $regex: term, $options: "i" } },
-        { Domain: { $regex: term, $options: "i" } },
-        { Comments: { $regex: term, $options: "i" } },
+        { Project_Name: { $regex: safe, $options: "i" } },
+        { College: { $regex: safe, $options: "i" } },
+        { Description: { $regex: safe, $options: "i" } },
+        { Domain: { $regex: safe, $options: "i" } },
+        { Comments: { $regex: safe, $options: "i" } },
       ],
     });
-    const term1 = tokens.length
-      ? await projects.find({ $text: { $search: tokens.join(" ") } })
+    const term1 = safeText
+      ? await projects.find({ $text: { $search: safeText } })
       : [];
     let combinedResults1 = [...term1];
 
@@ -305,7 +339,10 @@ const getSearchProjects = async (req, res) => {
 //return projects by domain
 const getDomainProjects = async (req, res) => {
   try {
-    const term = req.query.term;
+    const term = (req.query.term || "").trim();
+    if (term === "") {
+      return res.json([]);
+    }
     const term1 = await projects.find({ Domain: term });
     res.json(term1);
   } catch (error) {
@@ -451,8 +488,11 @@ const deletecomment = async (req, res) => {
 //get project by skills
 const getskillproject = async (req, res) => {
   try {
-    const term = req.query.term || "";
-    const regex = RegExp(term, "i");
+    const term = (req.query.term || "").trim();
+    if (term === "") {
+      return res.json([]);
+    }
+    const regex = RegExp(escapeRegExp(term), "i");
     const result = await projects.find({ Skills: regex });
     res.json(result);
   } catch (error) {
@@ -664,21 +704,26 @@ const getCollDetails = async (req, res) => {
 const getSearchProjectscollege = async (req, res) => {
   try {
     const name = req.session.loggedInCollege;
-    const term = req.query.term || "";
+    const term = (req.query.term || "").trim();
+    if (term === "") {
+      return res.json([]);
+    }
+    const safe = escapeRegExp(term);
     const tokens = tokenizer.tokenize(term) || [];
+    const safeText = sanitizeTextSearch(tokens.join(" "));
     const partialSearchResults = await projects.find({
       $or: [
-        { Project_Name: { $regex: term, $options: "i" } },
+        { Project_Name: { $regex: safe, $options: "i" } },
 
-        { Description: { $regex: term, $options: "i" } },
-        { Domain: { $regex: term, $options: "i" } },
-        { Comments: { $regex: term, $options: "i" } },
+        { Description: { $regex: safe, $options: "i" } },
+        { Domain: { $regex: safe, $options: "i" } },
+        { Comments: { $regex: safe, $options: "i" } },
       ],
       $and: [{ College: name }],
     });
-    const term1 = tokens.length
+    const term1 = safeText
       ? await projects.find({
-          $and: [{ $text: { $search: tokens.join(" ") } }, { College: name }],
+          $and: [{ $text: { $search: safeText } }, { College: name }],
         })
       : [];
 
@@ -722,8 +767,12 @@ const hrmainsearch = async (req, res) => {
       if (name.length === 0) {
         return res.json([]);
       }
-      const regex = new RegExp(name.join("|"), "i");
-    const search1 = await Student.find({ $text: { $search: name.join(" ") } });
+      const safeText = sanitizeTextSearch(name.join(" "));
+      if (safeText === "") {
+        return res.json([]);
+      }
+      const regex = new RegExp(escapeRegExp(name.join("|")), "i");
+    const search1 = await Student.find({ $text: { $search: safeText } });
 
     const searchResultsRegex = await Student.find({
       $or: [
@@ -747,19 +796,21 @@ const hrmainsearch = async (req, res) => {
     res.json(combinedResults);
   } else if (type === "Project Search") {
     const tokens = tokenizer.tokenize(search) || [];
+    const safe = escapeRegExp(search);
+    const safeText = sanitizeTextSearch(tokens.join(" "));
 
     const partialSearchResults = await projects.find({
       $or: [
-        { Project_Name: { $regex: search, $options: "i" } },
-        { College: { $regex: search, $options: "i" } },
-        { Description: { $regex: search, $options: "i" } },
-        { Domain: { $regex: search, $options: "i" } },
-        { Comments: { $regex: search, $options: "i" } },
+        { Project_Name: { $regex: safe, $options: "i" } },
+        { College: { $regex: safe, $options: "i" } },
+        { Description: { $regex: safe, $options: "i" } },
+        { Domain: { $regex: safe, $options: "i" } },
+        { Comments: { $regex: safe, $options: "i" } },
       ],
     });
 
-    const term1 = tokens.length
-      ? await projects.find({ $text: { $search: tokens.join(" ") } })
+    const term1 = safeText
+      ? await projects.find({ $text: { $search: safeText } })
       : [];
 
     let combinedResults1 = [...term1];

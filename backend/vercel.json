@@ -4,7 +4,8 @@
     { "src": "*.js", "use": "@vercel/node" }
   ],
   "routes": [
-    { "src": "/(.*)", "dest": "/"}
+    { "src": "/en/(.*)", "dest": "/index.js" },
+    { "src": "/checksessionexpiry", "dest": "/index.js" },
+    { "src": "/(.*)", "dest": "/index.js" }
   ]
 }
-

@@ -61,7 +61,7 @@ export default function Filters({ sendDataToParent }) {
     setTerm(inputdata);
     try {
       const response = await axios.get(
-        `${BACKEND_URL}/en/data?term=${inputdata}`
+        `${BACKEND_URL}/en/data?term=${encodeURIComponent(inputdata)}`
       );
       setSuggestions(response.data);
     } catch (error) {

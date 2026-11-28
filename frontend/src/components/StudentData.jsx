@@ -46,7 +46,7 @@ export default function StudentData({
   const share = async () => {
     try {
       await navigator.clipboard.writeText(
-        `${BACKEND_URL}/hrmain/${projid}`
+        `${window.location.origin}/hrmain/${projid}`
       );
       setShowCopyMessage(true);
     } catch (err) {

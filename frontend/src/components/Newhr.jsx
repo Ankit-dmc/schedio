@@ -82,7 +82,7 @@ export default function Newhr({ setUserData }) {
         try {
             const response = await axios.post(
                 `${BACKEND_URL}/en/newhr`,
-                formData
+                { ...formData, token }
             );
             if (response.data.message === 'Mail already registered') {
                 setErrorMessage('Mail already registered');
@@ -94,6 +94,8 @@ export default function Newhr({ setUserData }) {
                 setUserData([response.data.email, 2, 0]);
                 navigate('/company');
             }
+        } catch (err) {
+            seterror(err?.response?.data?.message || 'This link is invalid or expired. Please request a new one.');
         } finally {
             setLoading(false);
         }

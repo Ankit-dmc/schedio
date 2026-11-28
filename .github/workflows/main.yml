@@ -3,6 +3,10 @@ name: Build frontend
 on:
   push:
 
+# No write access needed: build output is gitignored, never committed (M4).
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,18 +26,25 @@ jobs:
 
       - name: Build with custom path
         env:
-          BUILD_PATH: ../backend/build
           REACT_APP_BACKEND_URL: ${{ secrets.REACT_APP_BACKEND_URL }}
           VITE_BACKEND_URL: ${{ secrets.VITE_BACKEND_URL }}
-          CI: false
         run: npm run build
 
-      - name: Commit frontend build into backend
-        if: success()
-        working-directory: .
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backend/build
-          git commit -m "CI: update frontend build [skip ci]" || echo "Nothing to commit"
-          git push
+  backend-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+
+      - name: Syntax-check backend
+        run: node --check index.js && node --check route.js && for f in controllers/*.js settings/*.js; do node --check "$f"; done

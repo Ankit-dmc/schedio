@@ -19,16 +19,53 @@ const {
     recruiter,
     skills,
     FRONTEND_URL,
+    DEFAULT_PHOTO_ID,
 } = require('../settings/env.js');
 require('dotenv').config();
 
 app.use(bodyParser.json());
 
+// Escape user input before embedding it in a RegExp (prevents 500s on
+// characters like `(` and ReDoS on unindexed scans).
+const escapeRegExp = (s) =>
+    String(s ?? '').replace(/[!@%^*()_\-=\[\]{}|;':",.<>\/?~`+&#+]/g, '\\$&');
+
+// Base app URL used for absolute links (mailer buttons, etc.). Must be a
+// full https:// origin in split deployments so CORS + email links work.
+const APP_URL = FRONTEND_URL || 'https://schedio-coral.vercel.app';
+
+// Verify a signup/reset JWT and return the email it was issued for.
+// All password-setting endpoints must derive `mail` from here, never from
+// the request body (C1: body-supplied mail allowed account takeover).
+const verifySignupToken = (token) =>
+    new Promise((resolve, reject) => {
+        if (!token) {
+            const err = new Error('Missing token');
+            err.status = 401;
+            return reject(err);
+        }
+        jwt.verify(token, JWT_SECRET, (err, decoded) => {
+            if (err) {
+                err.status = 401;
+                return reject(err);
+            }
+            if (!decoded || !decoded.username) {
+                const e = new Error('Invalid token');
+                e.status = 401;
+                return reject(e);
+            }
+            resolve(decoded.username);
+        });
+    });
+
 // college suggestions
 const getsignupCollege = async (req, res) => {
     try {
-        const term1 = req.query.term;
-        const regex1 = new RegExp(term1, 'i');
+        const term1 = req.query.term || '';
+        if (term1.trim() === '') {
+            return res.json([]);
+        }
+        const regex1 = new RegExp(escapeRegExp(term1), 'i');
         const colleges = await college
             .find({ college_name: regex1 })
             .select('college_name')
@@ -108,7 +145,7 @@ const signup_college = async (req, res) => {
                         button: {
                             color: '#22BC66',
                             text: 'Set your password',
-                            link: `${FRONTEND_URL}/set-password/ne/${token}`,
+                            link: `${APP_URL}/set-password/ne/${token}`,
                         },
                     },
                     outro: 'If you did not request to set a password, no further action is required on your part.',
@@ -189,7 +226,7 @@ const signup = async (req, res) => {
                         button: {
                             color: '#22BC66',
                             text: 'Set your password',
-                            link: `${FRONTEND_URL}/set-password/nu/${token}`, //change link
+                            link: `${APP_URL}/set-password/nu/${token}`, //change link
                         },
                     },
                     outro: 'If you did not request to set a password, no further action is required on your part.',
@@ -269,7 +306,7 @@ const hrsignup = async (req, res) => {
                         button: {
                             color: '#22BC66',
                             text: 'Set your password',
-                            link: `${FRONTEND_URL}/set-password/nh/${token}`,
+                            link: `${APP_URL}/set-password/nh/${token}`,
                         },
                     },
                     outro: 'If you did not request to set a password, no further action is required on your part.',
@@ -327,24 +364,33 @@ const signin = async (req, res) => {
         if (userPassword === 'NULL') {
             return res.json({ message: 'User Not found' });
         }
-        bcrypt.compare(password, userPassword[0], (err, result) => {
-            if (err) {
-                return res.json({ message: 'Login failed' });
-            } else if (result) {
-                req.session.loggedInemail = username;
-                req.session.typeofuser = userPassword[1];
-                if (userPassword[1] === 1) {
-                    req.session.loggedInCollege = colleges.college_name;
-                }
-                req.session.status = 1;
-                res.json({
-                    message: 'Login successful',
-                    user: { username: username },
-                    checkstudent: userPassword[1],
-                });
-            } else {
-                res.json({ message: 'Wrong Password', user: username });
-            }
+        let result = false;
+        try {
+            result = await bcrypt.compare(password, userPassword[0]);
+        } catch (err) {
+            return res.json({ message: 'Login failed' });
+        }
+        if (!result) {
+            return res.json({ message: 'Wrong Password', user: username });
+        }
+        try {
+            // Regenerate the session id on login (session fixation).
+            await new Promise((resolve, reject) => {
+                req.session.regenerate((err) => (err ? reject(err) : resolve()));
+            });
+        } catch (err) {
+            return res.json({ message: 'Login failed' });
+        }
+        req.session.loggedInemail = username;
+        req.session.typeofuser = userPassword[1];
+        if (userPassword[1] === 1) {
+            req.session.loggedInCollege = colleges ? colleges.college_name : undefined;
+        }
+        req.session.status = 1;
+        res.json({
+            message: 'Login successful',
+            user: { username: username },
+            checkstudent: userPassword[1],
         });
     }
     signin(req, res);
@@ -368,7 +414,12 @@ const validate_token = function (req, res) {
 
 // college registration
 const mailpass = async (req, res) => {
-    const { mail, password, cpassword } = req.body;
+    let mail;
+    try {
+        mail = await verifySignupToken(req.body.token);
+    } catch (err) {
+        return res.status(err.status || 401).json({ message: 'Invalid token' });
+    }
     const fromdb = await college.findOne({ email_address: mail });
     if (password !== cpassword) {
         res.json({ message: 'Passwords are not same' });
@@ -388,7 +439,13 @@ const mailpass = async (req, res) => {
 
 //NEW-USER
 const newuser = async (req, res) => {
-    const { mail, username, password, cpassword } = req.body;
+    let mail;
+    try {
+        mail = await verifySignupToken(req.body.token);
+    } catch (err) {
+        return res.status(err.status || 401).json({ message: 'Invalid token' });
+    }
+    const { username, password, cpassword } = req.body;
     const mails = await Student.find({ email_address: mail });
     const Students = await Student.find({ student_name: username });
     const recruiters = await recruiter.find({ hr_name: username });
@@ -414,7 +471,13 @@ const newuser = async (req, res) => {
 
 //NEW-hr
 const newhr = async (req, res) => {
-    const { mail, username, password, cpassword } = req.body;
+    let mail;
+    try {
+        mail = await verifySignupToken(req.body.token);
+    } catch (err) {
+        return res.status(err.status || 401).json({ message: 'Invalid token' });
+    }
+    const { username, password, cpassword } = req.body;
     const mails = await recruiter.find({ email_address: mail });
     const Students = await Student.find({ student_name: username });
     const recruiters = await recruiter.find({ hr_name: username });
@@ -491,7 +554,7 @@ const fpassword = async (req, res) => {
                         button: {
                             color: '#22BC66',
                             text: 'Set your new password',
-                            link: `${FRONTEND_URL}/set-password/np/${token}`,
+                            link: `${APP_URL}/set-password/np/${token}`,
                         },
                     },
                     outro: 'If you did not request to set a new password, no further action is required on your part.',
@@ -525,7 +588,13 @@ const fpassword = async (req, res) => {
 
 //new-password
 const newp = async (req, res) => {
-    const { mail, password, cpassword } = req.body;
+    let mail;
+    try {
+        mail = await verifySignupToken(req.body.token);
+    } catch (err) {
+        return res.status(err.status || 401).json({ message: 'Invalid token' });
+    }
+    const { password, cpassword } = req.body;
     async function checkStudent(mail) {
         const Students = await Student.find({ email_address: mail });
         const result = await college.find({ email_address: mail });
@@ -567,8 +636,11 @@ const departments = async (req, res) => {
 //department suggestions
 const get_departments = async (req, res) => {
     try {
-        const term = req.query.term;
-        const regex = new RegExp(term, 'i');
+        const term = req.query.term || '';
+        if (term.trim() === '') {
+            return res.json([]);
+        }
+        const regex = new RegExp(escapeRegExp(term), 'i');
         const departments = await Department.find({ field_name: regex })
             .select('field_name')
             .limit(4);
@@ -585,8 +657,11 @@ const get_departments = async (req, res) => {
 //suggest colleges
 const getCollegeDetails = async (req, res) => {
     try {
-        const term1 = req.query.term1;
-        const regex1 = new RegExp(term1, 'i');
+        const term1 = req.query.term1 || '';
+        if (term1.trim() === '') {
+            return res.json([]);
+        }
+        const regex1 = new RegExp(escapeRegExp(term1), 'i');
         const colleges = await college
             .find({ college_name: regex1 })
             .select('college_name')
@@ -615,7 +690,7 @@ const collegeDetails = async (req, res) => {
                 field_name: req.session.third,
                 college_name: req.session.fourth,
                 likes: [],
-                photo: new mongoose.Types.ObjectId('65e55060fbd8d3ee2b6f1045'),
+                photo: new mongoose.Types.ObjectId(DEFAULT_PHOTO_ID),
                 Description: `Hi I am ${req.session.username} from ${req.session.fourth} ${req.session.third} department`,
             });
             await student.save();
@@ -634,8 +709,11 @@ const collegeDetails = async (req, res) => {
 //suggest organization
 const getCompanyDetails = async (req, res) => {
     try {
-        const term1 = req.query.term1;
-        const regex1 = new RegExp(term1, 'i');
+        const term1 = req.query.term1 || '';
+        if (term1.trim() === '') {
+            return res.json([]);
+        }
+        const regex1 = new RegExp(escapeRegExp(term1), 'i');
         const colleges = await college
             .find({ college_name: regex1, type: 'company' })
             .select('college_name')
@@ -652,29 +730,31 @@ const getCompanyDetails = async (req, res) => {
 const companyDetails = async (req, res) => {
     const mail = req.session.loggedInemail; // Get the email from session
     const result = req.body.college;
-    req.session.third = result;
-
+    if (!mail || !result) {
+        return res.status(400).json({ message: 'Missing details' });
+    }
     try {
+        // Verify the company exists BEFORE creating anything.
+        const company = await college
+            .findOne({ college_name: result })
+            .select('college_name');
+        if (!company) {
+            return res.json({ message: 'doesnt exist' });
+        }
+        req.session.third = result;
         const Recruiter = new recruiter({
             hr_name: req.session.username,
             email_address: req.session.loggedInemail,
             password: req.session.password,
             company_name: req.session.third,
-            photo: new mongoose.Types.ObjectId('65e55060fbd8d3ee2b6f1045'),
+            photo: new mongoose.Types.ObjectId(DEFAULT_PHOTO_ID),
         });
         await Recruiter.save();
-        const company = await college
-            .findOne({ college_name: result })
-            .select('college_name');
-        if (company) {
-            req.session.status = 1;
-            res.json({
-                message: 'user saved',
-                email: req.session.loggedInemail,
-            });
-        } else {
-            res.json({ message: 'doesnt exist' });
-        }
+        req.session.status = 1;
+        res.json({
+            message: 'user saved',
+            email: req.session.loggedInemail,
+        });
     } catch (err) {
         console.error('Error updating user:', err);
         res.status(500).json({ error: 'Error updating user' });
@@ -689,7 +769,7 @@ const homepage = async (req, res) => {
 //suggest skills
 const getSkill = async (req, res) => {
     try {
-        const term1 = decodeURIComponent(req.query.term);
+        const term1 = req.query.term ? decodeURIComponent(req.query.term) : '';
         if (term1.trim() === '') {
             res.json([]);
         } else {
@@ -721,12 +801,12 @@ const getSkill = async (req, res) => {
 //suggest students
 const getteam = async (req, res) => {
     try {
-        const term1 = decodeURIComponent(req.query.term);
+        const term1 = req.query.term ? decodeURIComponent(req.query.term) : '';
         const tims = req.query.teams;
         if (term1.trim() === '') {
             res.json([]);
         } else {
-            const regex1 = new RegExp(term1, 'i');
+            const regex1 = new RegExp(escapeRegExp(term1), 'i');
             const teams = await Student.find({
                 college_name: req.session.loggedInCollege,
                 student_name: regex1,

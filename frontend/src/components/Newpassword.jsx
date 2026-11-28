@@ -81,13 +81,15 @@ export default function Newpassword() {
         try {
             const response = await axios.post(
                 `${BACKEND_URL}/en/newp`,
-                formData
+                { ...formData, token }
             );
             if (response.data.message === 'Passwords are not same') {
                 seterror('Passwords are not same');
             } else {
                 navigate('/');
             }
+        } catch (err) {
+            seterror(err?.response?.data?.message || 'This link is invalid or expired. Please request a new one.');
         } finally {
             setLoading(false);
         }

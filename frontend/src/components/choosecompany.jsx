@@ -28,7 +28,7 @@ export default function Company({ setUserData }) {
 
         try {
             const response = await axios.get(
-                `${BACKEND_URL}/en/company-details?term1=${term1}`
+                `${BACKEND_URL}/en/company-details?term1=${encodeURIComponent(term1)}`
             );
             const data = response.data;
             setSuggestions1(data);

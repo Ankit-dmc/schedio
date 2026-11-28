@@ -81,7 +81,7 @@ function HRMAIN({ checkSession }) {
   }, []);
 
   const handleDomainClick = async (data) => {
-    const response = await axios.get(`${BACKEND_URL}/en/getdomainbyclick?term=${data}`);
+    const response = await axios.get(`${BACKEND_URL}/en/getdomainbyclick?term=${encodeURIComponent(data)}`);
     setProjects(response.data);
     setDisplay(6);
     setstack((prev) => [...prev, [6, data]]);
@@ -103,7 +103,7 @@ function HRMAIN({ checkSession }) {
 
   const handlestusearch = async (data) => {
     try {
-      const queryString = `?type=${"Student Search"}&search=${data}`;
+      const queryString = `?type=${encodeURIComponent("Student Search")}&search=${encodeURIComponent(data)}`;
       const response = await axios.get(`${BACKEND_URL}/en/hrmainsearch${queryString}`);
       setDisplay(3);
       setstack((prev) => [...prev, [3, data]]);
@@ -151,7 +151,7 @@ function HRMAIN({ checkSession }) {
 
   const handlesearch = async (inputData) => {
     try {
-      const response = await axios.get(`${BACKEND_URL}/en/getsearchbyclick?term=${inputData}`);
+      const response = await axios.get(`${BACKEND_URL}/en/getsearchbyclick?term=${encodeURIComponent(inputData)}`);
       setDisplay(6);
       setstack((prev) => [...prev, [6, inputData]]);
       setProjects(response.data);

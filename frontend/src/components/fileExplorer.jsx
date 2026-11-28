@@ -112,6 +112,14 @@ const FileExplorer = () => {
     fetchFolderStructure(data);
   }, [data]);
 
+  const escapeHtml = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
   const handleCodeExplain = () => {
     setCodeExplain("");
     setExplaining(true);
@@ -119,8 +127,8 @@ const FileExplorer = () => {
     axios
       .post(`${BACKEND_URL}/en/explainCode`, { data: cde })
       .then(function (result) {
-        let s = result.data.ans;
-        s = s.replace(/\n/g, "<br/>");
+        // Model output is untrusted: escape HTML before injecting <br/> (H3).
+        let s = escapeHtml(result.data.ans).replace(/\n/g, "<br/>");
         setCodeExplain(s);
       })
       .catch(function (error) {

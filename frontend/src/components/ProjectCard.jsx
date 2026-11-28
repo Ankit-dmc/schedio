@@ -122,7 +122,7 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
               const id = info._id;
               if (id && navigator.clipboard) {
                 navigator.clipboard
-                  .writeText(`${BACKEND_URL}/main/${id}`)
+                  .writeText(`${window.location.origin}/main/${id}`)
                   .catch(() => {});
               }
             }}

@@ -28,7 +28,7 @@ export default function CollegeLogin() {
         } else {
             try {
                 const response = await axios.get(
-                    `${BACKEND_URL}/en/signup_college?term=${inputValue}`
+                    `${BACKEND_URL}/en/signup_college?term=${encodeURIComponent(inputValue)}`
                 );
                 const data = response.data;
                 setSuggestions1(data);

@@ -10,9 +10,22 @@ var MongoDBStore = require("connect-mongodb-session")(session);
 const port = process.env.BACKEND_PORT || 3001;
 
 const { SESSION_KEY, url, FRONTEND_URL } = require("./settings/env.js");
+
+// Allowed browser origins (comma-separated FRONTEND_URL supports the split
+// topology: e.g. "https://app.example.com,https://preview-*.vercel.app").
+// Same-origin single-container deployments just set their own origin.
+const allowedOrigins = String(FRONTEND_URL || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 app.use(
   cors({
-    origin: FRONTEND_URL,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("CORS origin not allowed"));
+    },
     credentials: true,
   }),
 );
@@ -37,7 +50,10 @@ app.use(
     store: store,
     cookie: {
       maxAge: 6 * 60 * 60 * 1000, //6 hours
-      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+      // Production may serve the SPA cross-origin (split topology), where
+      // SameSite=strict cookies are never sent (login loop). None+Secure
+      // works for both the single-container and split deployments over HTTPS.
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       secure: process.env.NODE_ENV === "production",
       httpOnly: true,
     },

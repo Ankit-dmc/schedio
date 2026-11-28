@@ -56,7 +56,7 @@ export default function StudentProjectProfile({ dis, ...props }) {
   const share = async () => {
     try {
       await navigator.clipboard.writeText(
-        `${BACKEND_URL}/main/${projid}`
+        `${window.location.origin}/main/${projid}`
       );
       setShowCopyMessage(true);
     } catch (err) {

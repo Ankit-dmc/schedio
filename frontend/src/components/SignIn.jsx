@@ -8,7 +8,6 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Alert, AlertDescription } from './ui/alert';
 import { Spinner } from './ui/spinner';
-import { BACKEND_URL } from "../lib/backend";
 
 export default function SignIn({ setUserData }) {
     const navigate = useNavigate();
@@ -26,8 +25,9 @@ export default function SignIn({ setUserData }) {
         setErrorMessage('');
 
         try {
+            // axiosInstance already sets baseURL — use a relative path (L4).
             const response = await axiosInstance.post(
-                `${BACKEND_URL}/en/signin`,
+                '/en/signin',
                 formData
             );
             if (response.data.message === 'User Not found') {

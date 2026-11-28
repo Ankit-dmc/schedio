@@ -27,7 +27,7 @@ export default function CollegeDetails({ setUserData }) {
 
         try {
             const response = await axios.get(
-                `${BACKEND_URL}/en/college-details?term1=${term1}`
+                `${BACKEND_URL}/en/college-details?term1=${encodeURIComponent(term1)}`
             );
             const data = response.data;
             setSuggestions1(data);

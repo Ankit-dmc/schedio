@@ -222,13 +222,20 @@ To run the project locally, follow these steps.
    plagarismapi=your-rapidapi-key
    geminiapi=your-gemini-api-key
    url=mongodb://your-connection-url/database-name?retryWrites=true&w=majority
-   FRONTEND_URL=website-url
+   FRONTEND_URL=https://your-frontend-domain
    ```
+
+   > `FRONTEND_URL` must be a full `https://` origin (browsers never send a
+   > bare hostname as `Origin`, so `website-url` without a scheme blocks all
+   > of prod). For split deployments (e.g. Vercel frontend + separate API),
+   > list every browser origin comma-separated. The session cookie is
+   > `SameSite=None; Secure` in production so it works both single-container
+   > (same-origin) and split (cross-origin) over HTTPS.
 
 3. Build the image:
 
    ```sh
-   docker build -f production.Dockerfile --build-arg REACT_APP_BACKEND_URL="website-url" -t app-prod .
+   docker build -f production.Dockerfile --build-arg REACT_APP_BACKEND_URL="https://your-api-domain" -t app-prod .
    ```
 
 4. Run the container:

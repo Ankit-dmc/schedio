@@ -37,7 +37,7 @@ export default function StudentProjectProfile({ dis, studata, handlestuclick }) 
   const share = async () => {
     try {
       await navigator.clipboard.writeText(
-        `${BACKEND_URL}/clgmain/${projid}`
+        `${window.location.origin}/clgmain/${projid}`
       );
       setShowCopyMessage(true);
     } catch (err) {

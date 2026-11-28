@@ -94,7 +94,7 @@ export default function HomeComponents({ checkSession }) {
       setTerm(inputData);
       try {
         const response = await axios.get(
-          `${BACKEND_URL}/en/getsearchbyclick?term=${inputData}`
+          `${BACKEND_URL}/en/getsearchbyclick?term=${encodeURIComponent(inputData)}`
         );
         const data = response.data;
         setSugesstions(data);
@@ -109,7 +109,7 @@ export default function HomeComponents({ checkSession }) {
     setTerm(inputData);
     try {
       const response = await axios.get(
-        `${BACKEND_URL}/en/getdomainbyclick?term=${inputData}`
+        `${BACKEND_URL}/en/getdomainbyclick?term=${encodeURIComponent(inputData)}`
       );
       const data = response.data;
       setSugesstions(data);
@@ -207,7 +207,7 @@ export default function HomeComponents({ checkSession }) {
     setSkillprj(skillname);
     try {
       const response = await axios.get(
-        `${BACKEND_URL}/en/getskillprj?term=${skillname}`
+        `${BACKEND_URL}/en/getskillprj?term=${encodeURIComponent(skillname)}`
       );
       const data = response.data;
       setSugesstions(data);
@@ -221,7 +221,7 @@ export default function HomeComponents({ checkSession }) {
   const handleskillList = async (skillList) => {
     try {
       const response = await axios.get(
-        `${BACKEND_URL}/en/getskillList?term=${skillList}`
+        `${BACKEND_URL}/en/getskillList?term=${encodeURIComponent(skillList)}`
       );
       const data = response.data;
       setSugesstions(data);

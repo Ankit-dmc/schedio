@@ -84,7 +84,7 @@ export default function NewpasswordEmail({ setUserData }) {
         try {
             const response = await axios.post(
                 `${BACKEND_URL}/en/mailpass`,
-                formData
+                { ...formData, token }
             );
             if (response.data.message === 'Passwords are not same') {
                 seterror('Passwords are not same');
@@ -94,6 +94,8 @@ export default function NewpasswordEmail({ setUserData }) {
                 setUserData([response.data.email, 1, 1]);
                 navigate('/clgmain');
             }
+        } catch (err) {
+            seterror(err?.response?.data?.message || 'This link is invalid or expired. Please request a new one.');
         } finally {
             setLoading(false);
         }

@@ -60,7 +60,7 @@ const Graph = ({ handleclick, receivedData, selectedYear, handleYearChange }) =>
   useEffect(() => {
     const getNoofprojects = async () => {
       const response = await axios.get(
-        `${BACKEND_URL}/en/getnoofprj?term=${selectedYear}`
+        `${BACKEND_URL}/en/getnoofprj?term=${encodeURIComponent(selectedYear)}`
       );
       setNoofprj(response.data);
     };
@@ -71,7 +71,7 @@ const Graph = ({ handleclick, receivedData, selectedYear, handleYearChange }) =>
     const handlecollegeprojects = async () => {
       try {
         const response = await axios.get(
-          `${BACKEND_URL}/en/getcollegeprojects?term=${selectedYear}`
+          `${BACKEND_URL}/en/getcollegeprojects?term=${encodeURIComponent(selectedYear)}`
         );
         setCollegePrj(response.data);
       } catch (error) {
@@ -85,7 +85,7 @@ const Graph = ({ handleclick, receivedData, selectedYear, handleYearChange }) =>
     const handledomainprojects = async () => {
       try {
         const response = await axios.get(
-          `${BACKEND_URL}/en/getcolldomainprojects?term=${selectedYear}`
+          `${BACKEND_URL}/en/getcolldomainprojects?term=${encodeURIComponent(selectedYear)}`
         );
         setDomainprj(response.data);
       } catch (error) {

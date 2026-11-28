@@ -1,3 +1,5 @@
 /.dependencygraph
 .env.development
 .env.production
+# Built SPA output (rebuilt by CI/Docker; do not commit)
+/backend/build/

@@ -37,7 +37,7 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
 
   const share = () => {
     navigator.clipboard
-      .writeText(`${BACKEND_URL}/clgmain/${projid}`)
+      .writeText(`${window.location.origin}/clgmain/${projid}`)
       .then(() => setShowCopyMessage(true))
       .catch((err) => console.error("Failed to copy: ", err));
   };

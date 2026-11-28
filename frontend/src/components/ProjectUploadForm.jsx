@@ -79,6 +79,7 @@ export default function ProjectUploadForm() {
   const [fileSize, setFileSize] = useState(0);
   const [videoSize, setVideoSize] = useState(0);
   const [profilePhotoSize, setProfilePhotoSize] = useState(0);
+  const [photosSize, setPhotosSize] = useState(0);
   const CategoryData = useCallback(() => {}, []);
   const [languages, setLanguages] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -102,7 +103,7 @@ export default function ProjectUploadForm() {
     if (value.trim() === "") { setSugesstions2([]); return; }
     try {
       const response = await axios.get(
-        `${BACKEND_URL}/en/getskills?term=${encodeURIComponent(value)}&languages=${languages}`
+        `${BACKEND_URL}/en/getskills?term=${encodeURIComponent(value)}&languages=${encodeURIComponent(languages)}`
       );
       setSugesstions2(response.data);
     } catch (error) {
@@ -116,7 +117,7 @@ export default function ProjectUploadForm() {
     if (value.trim() === "") { setSugesstions3([]); return; }
     try {
       const response = await axios.get(
-        `${BACKEND_URL}/en/getteam?term=${encodeURIComponent(value)}&teams=${teams}`
+        `${BACKEND_URL}/en/getteam?term=${encodeURIComponent(value)}&teams=${encodeURIComponent(teams)}`
       );
       setSugesstions3(response.data);
     } catch (error) {}
@@ -163,6 +164,7 @@ export default function ProjectUploadForm() {
   function handlePhotoChange(event) {
     const f = event.target.files[0];
     if (!f) { alert("No photo selected"); return; }
+    setPhotosSize((s) => s + f.size / (1024 * 1024));
     const reader = new FileReader();
     reader.onloadend = () => {
       const url = reader.result.split(",")[1];
@@ -236,7 +238,7 @@ export default function ProjectUploadForm() {
 
   async function saveDetails() {
     try {
-      if (fileSize + videoSize + profilePhotoSize > 4) {
+      if (fileSize + videoSize + profilePhotoSize + photosSize > 4) {
         alert("size exceeded");
       } else if (plagiarismValue === 0) {
         alert("Please run Plagiarism Check");
@@ -278,7 +280,7 @@ export default function ProjectUploadForm() {
     saveDetails();
   };
 
-  const totalSize = fileSize + videoSize + profilePhotoSize;
+  const totalSize = fileSize + videoSize + profilePhotoSize + photosSize;
   const checklist = [
     { label: "Project title", done: title.trim().length > 0 },
     { label: "Domain selected", done: domain.length > 0 },

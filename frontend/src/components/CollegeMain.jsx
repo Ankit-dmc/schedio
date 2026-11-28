@@ -64,7 +64,7 @@ const CollegeMain = ({ checkSession }) => {
     try {
       if (inputData !== "") {
         const response = await axios.get(
-          `${BACKEND_URL}/en/getsearchbycollege?term=${inputData}`
+          `${BACKEND_URL}/en/getsearchbycollege?term=${encodeURIComponent(inputData)}`
         );
         setSugesstions(response.data);
         setDisplay(1);
@@ -118,7 +118,7 @@ const CollegeMain = ({ checkSession }) => {
       setSelectedYear(stack[len - 2][3]);
     } else if (stack[len - 2][0] === 1) {
       const response = await axios.get(
-        `${BACKEND_URL}/en/getsearchbycollege?term=${stack[len - 2][1]}`
+        `${BACKEND_URL}/en/getsearchbycollege?term=${encodeURIComponent(stack[len - 2][1])}`
       );
       setSugesstions(response.data);
       setDisplay(1);
@@ -184,7 +184,7 @@ const CollegeMain = ({ checkSession }) => {
     const fetchCount = async () => {
       try {
         const response = await axios.get(
-          `${BACKEND_URL}/en/getnoofprj?term=${selectedYear}`
+          `${BACKEND_URL}/en/getnoofprj?term=${encodeURIComponent(selectedYear)}`
         );
         if (!cancelled) setYearCount(response.data);
       } catch (error) {

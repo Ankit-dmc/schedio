@@ -1,13 +1,19 @@
-import React, { useState } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { useState } from 'react';
 import axiosInstance from '../settings/axiosInstance';
-import './signin.css';
 import { Link, useNavigate } from 'react-router-dom';
-import { faCircleCheck } from '@fortawesome/free-solid-svg-icons';
+import { ArrowRight, Eye, EyeOff, LogIn } from 'lucide-react';
+import { AuthLayout } from './auth-layout';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Alert, AlertDescription } from './ui/alert';
+import { Spinner } from './ui/spinner';
+import { BACKEND_URL } from "../lib/backend";
 
 export default function SignIn({ setUserData }) {
-    const year = new Date().getFullYear();
     const navigate = useNavigate();
+    const [loading, setLoading] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const [formData, setFormData] = useState({
         username: '',
         password: '',
@@ -16,10 +22,12 @@ export default function SignIn({ setUserData }) {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+        setLoading(true);
+        setErrorMessage('');
 
         try {
             const response = await axiosInstance.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/signin`,
+                `${BACKEND_URL}/en/signin`,
                 formData
             );
             if (response.data.message === 'User Not found') {
@@ -42,6 +50,8 @@ export default function SignIn({ setUserData }) {
             }
         } catch (error) {
             setErrorMessage('Login failed. Please check your credentials.');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -52,111 +62,84 @@ export default function SignIn({ setUserData }) {
         });
     };
 
-    const handleLogoClick = () => {
-        navigate('/');
-    };
-
-    const handleTitleClick = () => {
-        navigate('/');
-    };
-
     return (
-        <div className='abc15'>
-            <div className='content115' id='header15'>
-                <div className='header-logo15'>
-                    <div className='lll22'>
-                        <div className='logo15'>
-                            <img alt="Schedio logo"
-                                src='../Plogo.png'
-                                style={{
-                                    width: '35px',
-                                    height: 'auto',
-                                    paddingTop: '0px',
-                                }}
-                                onClick={handleLogoClick}
-                            />
-                        </div>
-                        <div className='title15' onClick={handleTitleClick}>
-                            <p>Schedio</p>
-                        </div>
+        <AuthLayout
+            title="Welcome back"
+            description="Log in to explore projects, teams and opportunities."
+            footer={
+                <>
+                    New to Schedio?{' '}
+                    <Link to="/wru" className="font-medium text-primary hover:underline">
+                        Create an account
+                    </Link>
+                    <span className="mx-2">·</span>
+                    <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+                        Forgot password?
+                    </Link>
+                    <div className="mt-2">
+                        By logging in you accept our{' '}
+                        <Link to="/t&c" className="underline">
+                            Terms and conditions
+                        </Link>
                     </div>
+                </>
+            }
+        >
+            {errorMessage && (
+                <Alert variant="destructive">
+                    <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+            )}
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="username">Email</Label>
+                    <Input
+                        id="username"
+                        type="email"
+                        name="username"
+                        placeholder="you@example.com"
+                        minLength={3}
+                        value={formData.username}
+                        onChange={handleInputChange}
+                        required
+                        autoComplete="username"
+                    />
                 </div>
-            </div>
-            <div className='content115' id='sider15'>
-                <div className='sider-slogan15'>
-                    <p>From Concept to Completion</p>
-                </div>
-                <div className='sider-contents15'>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Code empowers evolution
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Where Imagination meets Achievement
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        From Cool Concepts to Epic Realities
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Innovate through scripting
-                    </p>
-                </div>
-            </div>
-            <div className='content115' id='bodyy15'>
-                <div id='body-content15'>
-                    <p className='create15'>Log in to your account</p>
-
-                    <form onSubmit={handleSubmit}>
-                        <input
-                            className='username15'
-                            type='email'
-                            name='username'
-                            placeholder='Email'
-                            minLength={3}
-                            value={formData.username}
-                            onChange={handleInputChange}
-                            required
-                            autoComplete='username'
-                        />
-                        <br />
-                        <input
-                            type='password'
-                            name='password'
-                            placeholder='Password'
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                        <Label htmlFor="password">Password</Label>
+                        <Link to="/forgot-password" className="text-xs font-medium text-primary hover:underline">
+                            Forgot password?
+                        </Link>
+                    </div>
+                    <div className="relative">
+                        <Input
+                            id="password"
+                            type={showPassword ? 'text' : 'password'}
+                            name="password"
+                            placeholder="Enter your password"
                             value={formData.password}
                             onChange={handleInputChange}
                             required
-                            autoComplete='current-password'
+                            autoComplete="current-password"
+                            className="pr-10"
                         />
-                        <br />
-                        <button type='submit' className='signinsubmit'>
-                            Log in <i className='fa-solid fa-arrow-right'></i>
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground"
+                        >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
-                    </form>
+                    </div>
                 </div>
-                <div className='err15'>
-                    {errorMessage && <p>{errorMessage}</p>}
-                </div>
-                <div className='sighnup15'>
-                    <p>
-                        New to project?<Link to='/'>Sign up</Link>
-                    </p>
-                    <Link to='/forgot-password'>Forgot Password</Link>
-                </div>
-                <div className='terms15'>
-                    <hr />
-                    <p>
-                        By logging in you are accepting
-                        <br /> <Link to='/t&c'>Terms and conditions</Link>
-                    </p>
-                </div>
-                <div className='copyrights'>
-                    <p>Copyright © {year}</p>
-                </div>
-            </div>
-        </div>
+                <Button type="submit" className="w-full rounded-full" disabled={loading}>
+                    {loading ? <Spinner className="mr-2" /> : <LogIn className="h-4 w-4" />}
+                    {loading ? 'Signing in…' : 'Log in'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }

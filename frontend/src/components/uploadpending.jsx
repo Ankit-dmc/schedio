@@ -1,20 +1,30 @@
 import React from "react";
-import "./Check-Email.css"
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "./ui/card";
+import { Alert, AlertTitle, AlertDescription } from "./ui/alert";
+import { Spinner } from "./ui/spinner";
+import { CloudUpload } from "lucide-react";
 
 export default function UploadPending() {
-
-    return (
-        <div>
-            
-        <div className="container">
-            <div className="cont">
-                <h1 className="heading">Project Uploading</h1>
-                <p className="para">Your project is being Uploaded. Please wait</p>
+  return (
+    <div className="mx-auto flex w-full max-w-lg items-center justify-center px-4 py-16">
+      <Card className="card-lift w-full overflow-hidden">
+        <div className="bg-brand-gradient px-6 pb-5 pt-6 text-white">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/20">
+            <CloudUpload className="h-5 w-5" />
+          </span>
+          <CardTitle className="font-display mt-3 text-white">Project uploading</CardTitle>
+          <CardDescription className="text-white/75">Your project is being uploaded. Please wait.</CardDescription>
+        </div>
+        <CardContent className="pt-4">
+          <Alert>
+            <Spinner className="mt-0.5" />
+            <div>
+              <AlertTitle>Upload in progress</AlertTitle>
+              <AlertDescription>Do not close this tab until the upload completes.</AlertDescription>
             </div>
-        </div>
-
-        </div>
-       
-    )
-
+          </Alert>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }

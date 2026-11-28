@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
-import './collegelogin-page.css';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import { faCircleCheck } from '@fortawesome/free-solid-svg-icons';
+import { ArrowRight, Building2, Search } from 'lucide-react';
+import { AuthLayout } from './auth-layout';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Alert, AlertDescription } from './ui/alert';
+import { Spinner } from './ui/spinner';
+import { BACKEND_URL } from "../lib/backend";
 
 export default function CollegeLogin() {
-    const year = new Date().getFullYear();
     const navigate = useNavigate();
+    const [loading, setLoading] = useState(false);
     const { errorMessage: initialErrorMessage } = useParams();
     const [errorMessage, setErrorMessage] = useState(
         initialErrorMessage ? decodeURIComponent(initialErrorMessage) : ''
@@ -23,7 +28,7 @@ export default function CollegeLogin() {
         } else {
             try {
                 const response = await axios.get(
-                    `${process.env.REACT_APP_BACKEND_URL}/en/signup_college?term=${inputValue}`
+                    `${BACKEND_URL}/en/signup_college?term=${inputValue}`
                 );
                 const data = response.data;
                 setSuggestions1(data);
@@ -40,10 +45,11 @@ export default function CollegeLogin() {
 
     const handle = async (event) => {
         event.preventDefault();
+        setLoading(true);
         try {
             const CollegeName = term;
             const response = await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/signup_college`,
+                `${BACKEND_URL}/en/signup_college`,
                 { serverCollegeName: CollegeName }
             );
 
@@ -54,123 +60,82 @@ export default function CollegeLogin() {
                 navigate(`/Check-email/${mailid}`);
             }
         } catch (error) {
+        } finally {
+            setLoading(false);
         }
     };
 
-    const handleLogoClick = () => {
-        navigate('/');
-    };
-
-    const handleTitleClick = () => {
-        navigate('/');
-    };
-
     return (
-        <div className='abc8'>
-            <div className='content18' id='header8'>
-                <div className='header-logo8'>
-                    <div className='logo8'>
-                        <img alt=""
-                            src='../Plogo.png'
-                            style={{
-                                width: '35px',
-                                height: 'auto',
-                                paddingTop: '0px',
-                            }}
-                            onClick={handleLogoClick}
+        <AuthLayout
+            title="Find your organization"
+            description="Start typing your college or institution name and pick it from the list."
+            footer={
+                <>
+                    Already have an account?{' '}
+                    <Link to="/SignIn" className="font-medium text-primary hover:underline">
+                        Log in
+                    </Link>
+                    <div className="mt-1">
+                        Can&apos;t find your organization?{' '}
+                        <Link to="/Ins" className="font-medium text-primary hover:underline">
+                            Request to add it
+                        </Link>
+                    </div>
+                    <div className="mt-2">
+                        By signing up you accept our{' '}
+                        <Link to="/t&c" className="underline">
+                            Terms and conditions
+                        </Link>
+                    </div>
+                </>
+            }
+        >
+            {errorMessage && (
+                <Alert variant="destructive">
+                    <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+            )}
+            <form onSubmit={handle} method="post" className="space-y-4">
+                <div className="relative space-y-2">
+                    <Label htmlFor="collegeInput8">Organization name</Label>
+                    <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            name="serverCollegeName"
+                            type="text"
+                            id="collegeInput8"
+                            placeholder="e.g. Indian Institute of Technology…"
+                            value={term}
+                            onChange={handleInputChange}
+                            minLength="3"
+                            required
+                            autoComplete="off"
+                            className="pl-9"
                         />
                     </div>
-                    <div className='title8' onClick={handleTitleClick}>
-                        <p>Schedio</p>
-                    </div>
-                </div>
-            </div>
-
-            <div className='content18' id='sider8'>
-                <div className='sider-slogan8'>
-                    <p>From Concept to Completion</p>
-                </div>
-                <div className='sider-contents8'>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Code empowers evolution
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Where Imagination meets Achievement
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        From Cool Concepts to Epic Realities
-                    </p>
-                    <p>
-                        <FontAwesomeIcon icon={faCircleCheck} size='lg' />
-                        Innovate through scripting
-                    </p>
-                </div>
-            </div>
-            <div className='content18' id='bodyy8'>
-                <div id='body-content8'>
-                    <p className='create8'>Enter your organization name</p>
-
-                    <form onSubmit={handle} method='post'>
-                        <div className='uiux'>
-                            <div className='clkj'>
-                                <input
-                                    name='serverCollegeName'
-                                    className='collegename'
-                                    type='text'
-                                    id='collegeInput8'
-                                    placeholder='Organization Name'
-                                    value={term}
-                                    onChange={handleInputChange}
-                                    minLength='3'
-                                    required
-                                />
-                            </div>
-                            <br />
-                            <div id='suggestions8'>
-                                {suggestions1.map((suggestion1, index) => (
-                                    <p
-                                        key={index}
-                                        className='suggestion'
-                                        onClick={() =>
-                                            handleSuggestionClick(suggestion1)
-                                        }
-                                    >
-                                        {suggestion1}
-                                    </p>
-                                ))}
-                            </div>
+                    {suggestions1.length > 0 && (
+                        <div className="absolute z-10 max-h-52 w-full overflow-auto rounded-xl border border-border/70 bg-popover shadow-xl">
+                            {suggestions1.map((suggestion1, index) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    onClick={() => handleSuggestionClick(suggestion1)}
+                                    className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent"
+                                >
+                                    <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    <span className="truncate">{suggestion1}</span>
+                                </button>
+                            ))}
                         </div>
-                        <button type='submit'>
-                            Next <i className='fa-solid fa-arrow-right'></i>
-                        </button>
-                    </form>
-                    <div className='err8'>
-                        {errorMessage && <p>{errorMessage}</p>}
-                    </div>
+                    )}
+                    <p className="text-xs text-muted-foreground">Pick the exact official name so verification succeeds.</p>
                 </div>
-                <div className='sighnup8'>
-                    <p>
-                        Already have an account? <Link to='/SignIn'>Login</Link>
-                    </p>
-                    <p>
-                        Can't find your organization name here?{' '}
-                        <Link to='/Ins'>Click here</Link>
-                    </p>
-                </div>
-                <div className='terms8'>
-                    <hr />
-                    <p>
-                        By signing up, you are accepting
-                        <br /> <Link to='/t&c'>Terms and conditions</Link>
-                    </p>
-                </div>
-                <div className='copyrights'>
-                    <p>Copyright © {year}</p>
-                </div>
-            </div>
-        </div>
+                <Button type="submit" className="w-full rounded-full" disabled={loading}>
+                    {loading && <Spinner className="mr-2" />}
+                    {loading ? 'Checking…' : 'Continue'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }

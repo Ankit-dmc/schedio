@@ -1,5 +1,5 @@
 # dev.Dockerfile
-FROM node:18
+FROM node:24-slim
 
 WORKDIR /app
 
@@ -34,16 +34,15 @@ ENV PASSWORD=""
 ENV EMAIL=""
 ENV FRONTEND_URL=""
 ENV BUILD_PATH="../backend/build"
-# For React dev, this variable must be available to the dev server process
+# For Vite dev, this variable must be available to the dev server process
+ENV VITE_BACKEND_URL="http://localhost:3001"
+# Legacy CRA name kept for compat (frontend reads VITE_ first)
 ENV REACT_APP_BACKEND_URL="http://localhost:3001"
 
 # Expose dev ports
 EXPOSE 3000 3001
 
-# Forward backend env into the backend process; React dev server will read process.env at start
-# Your backend should read from process.env.* and your frontend dev server can reference
-# import.meta.env.* (Vite) or process.env.REACT_APP_* (CRA) as usual.
+# Forward backend env into the backend process; the Vite dev server reads import.meta.env at start.
 CMD ["concurrently", \
   "npm:start --prefix backend", \
   "npm:start --prefix frontend"]
-

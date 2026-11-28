@@ -68,7 +68,7 @@ app.get("/checksessionexpiry", async (req, res) => {
   }
 });
 
-app.get("*", function (req, res) {
+app.get(/.*/, function (req, res) {
   if (process.env.NODE_ENV === "production") {
     res.sendFile(path.resolve(__dirname, "./build", "index.html"));
   } else {

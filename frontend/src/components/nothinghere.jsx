@@ -1,14 +1,7 @@
 import React from "react";
+import { Inbox } from "lucide-react";
+import { EmptyState } from "./ui/empty-state";
 
-export default function NothingHere () {
-    return (
-        <div className="notfoundvid">
-            <div className="nothingherep">
-                Nothing Here
-            </div>
-            <div>
-                <img alt="" src="../notfound.gif"></img>
-            </div>
-        </div>
-    )
+export default function NothingHere({ title = "Nothing here", description = "Items will appear here once available." }) {
+  return <EmptyState icon={Inbox} title={title} description={description} />;
 }

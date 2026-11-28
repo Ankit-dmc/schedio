@@ -14,7 +14,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
@@ -23,10 +23,11 @@ jobs:
       - name: Build with custom path
         env:
           BUILD_PATH: ../backend/build
+          VITE_BACKEND_URL: ${{ secrets.VITE_BACKEND_URL }}
           REACT_APP_BACKEND_URL: ${{ secrets.REACT_APP_BACKEND_URL }}
           CI: false
         run: npm run build
-        
+
       - name: Commit frontend build into backend
         if: success()
         working-directory: .

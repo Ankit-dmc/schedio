@@ -1,273 +1,324 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import CollegeHeader from './CollegeHeader';
-import Graph from './Graph';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faUser } from '@fortawesome/free-solid-svg-icons';
-import axios from 'axios';
-import './collegemain.css';
-import FiltersCollege from './FiltersCollege';
-import DomainClick from './DomainClick';
-import Collegeprojectportfolio from './collegeprojectportfolio';
-import { useParams, useNavigate, } from 'react-router-dom';
-import StudentDataclg from './StudentDataclg';
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import axios from "axios";
+import {
+  LayoutDashboard,
+  Upload,
+  Users,
+  LogOut,
+  GraduationCap,
+  FolderKanban,
+  CalendarDays,
+  ArrowUpRight,
+} from "lucide-react";
+import { useParams, useNavigate } from "react-router-dom";
+import { AppShell } from "./app-shell";
+import CollegeHeader from "./CollegeHeader";
+import Graph from "./Graph";
+import FiltersCollege from "./FiltersCollege";
+import DomainClick from "./DomainClick";
+import Collegeprojectportfolio from "./collegeprojectportfolio";
+import StudentDataclg from "./StudentDataclg";
+import { Card } from "./ui/card";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import { BACKEND_URL } from "../lib/backend";
 
 const CollegeMain = ({ checkSession }) => {
-    let { projid } = useParams();
-    const navigate = useNavigate();
-    const expiredRef = useRef(false);
+  const { projid } = useParams();
+  const navigate = useNavigate();
+  const expiredRef = useRef(false);
 
-    useEffect(() => {
-        const intervalId = setInterval(async () => {
-            try {
-                const response = await axios.get(
-                    `${process.env.REACT_APP_BACKEND_URL}/checksessionexpiry`
-                );
-                if (response.data === 0 && !expiredRef.current) {
-                    expiredRef.current = true;
-                    try {
-                        clearInterval(intervalId);
-                        await checkSession();
-                        navigate('/', {
-                            replace: true,
-                            state: { sessionExpired: true },
-                        });
-                    } catch (error) {}
-                }
-            } catch (error) {
-                console.error('Error checking session expiry:', error);
-            }
-        }, 10000);
-
-        return () => clearInterval(intervalId);
-    }, [checkSession, navigate]);
-
-    const [display, setDisplay] = useState(0);
-    const [suggestions, setSugesstions] = useState([]);
-    const [sendDataToStudent, setSendDataToStudent] = useState(null);
-    const [collegedetail, setCollegedetail] = useState([]);
-    const [isProfileVisible, setIsProfileVisible] = useState(false);
-    const [stack, setstack] = useState([[0, 'Upload Date', false, 2024]]);
-    const [selectedYear, setSelectedYear] = useState('2024');
-    const toggleDashboard1 = () => {
-        setIsProfileVisible((prevState) => !prevState);
-    };
-    const handlesearch = async (inputData) => {
-        try {
-            if (inputData !== '') {
-                const response = await axios.get(
-                    `${process.env.REACT_APP_BACKEND_URL}/en/getsearchbycollege?term=${inputData}`
-                );
-                const data = response.data;
-                setSugesstions(data);
-                setDisplay(1);
-                setstack((prevStack) => {
-                    const newStack = [...prevStack];
-                    newStack.push([1, inputData]);
-                    return newStack;
-                });
-            }
-        } catch (error) {
-            console.error('Error fetching suggestions:', error);
-        }
-    };
-    const deletesession = async () => {
-        try {
-            await axios.post(
-                `${process.env.REACT_APP_BACKEND_URL}/en/deletesession`
-            );
+  useEffect(() => {
+    const intervalId = setInterval(async () => {
+      try {
+        const response = await axios.get(
+          `${BACKEND_URL}/checksessionexpiry`
+        );
+        if (response.data === 0 && !expiredRef.current) {
+          expiredRef.current = true;
+          try {
+            clearInterval(intervalId);
             await checkSession();
-        } catch (error) {
-            console.error('Error deleting session:', error);
+            navigate("/", { replace: true, state: { sessionExpired: true } });
+          } catch (error) {}
         }
-    };
-    const [receivedData, setReceivedData] = useState({
-        sort_by: 'Upload Date',
-        order: false,
-    });
-    const handleclick = (data) => {
-        setDisplay(2);
-        setSendDataToStudent(data);
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack.push([2, data]);
-            return newStack;
-        });
-    };
-    const handlestuclick = (data) => {
-        setDisplay(3);
-        setSendDataToStudent(data);
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack.push([3, data]);
-            return newStack;
-        });
-    };
-    const FilterData = useCallback((data) => {
-        updateReceivedData(data);
-    }, []);
+      } catch (error) {
+        console.error("Error checking session expiry:", error);
+      }
+    }, 10000);
+    return () => clearInterval(intervalId);
+  }, [checkSession, navigate]);
 
-    const CategoryData = useCallback((data) => {
-        updateReceivedData(data);
-    }, []);
-    const updateReceivedData = (data) => {
-        setReceivedData((prevData) => ({ ...prevData, ...data }));
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack[0][1] = data.sort_by;
-            newStack[0][2] = data.order;
-            return newStack;
-        });
-    };
-    const killpage = async () => {
-        const len = stack.length;
-        if (stack[len - 2][0] === 0) {
-            setDisplay(0);
-            updateReceivedData({
-                sort_by: stack[len - 2][1],
-                order: stack[len - 2][2],
-            });
-            setSelectedYear(stack[len - 2][3]);
-        } else if (stack[len - 2][0] === 1) {
-            const response = await axios.get(
-                `${process.env.REACT_APP_BACKEND_URL}/en/getsearchbycollege?term=${
-                    stack[len - 2][1]
-                }`
-            );
-            const data = response.data;
-            setSugesstions(data);
-            setDisplay(1);
-        } else if (stack[len - 2][0] === 2) {
-            setDisplay(2);
-            setSendDataToStudent(stack[len - 2][1]);
-        } else if (stack[len - 2][0] === 3) {
-            setDisplay(3);
-            setSendDataToStudent(stack[len - 2][1]);
-        }
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack.pop();
-            return newStack;
-        });
-    };
-    const handlecollegedetail = async () => {
-        try {
-            const response = await axios.get(
-                `${process.env.REACT_APP_BACKEND_URL}/en/getcollegedetails`
-            );
-            const data = response.data;
-            setCollegedetail(data);
-        } catch (error) {
-            console.error('error occurred:', error);
-        }
-    };
-    const fetchData = async () => {
-        try {
-            if (projid) {
-                const response = await axios.get(
-                    `${process.env.REACT_APP_BACKEND_URL}/en/validateurl?projid=${projid}`
-                );
-                if (response.data === 1) {
-                    handleclick(projid);
-                } else if (response.data === 2) {
-                    handlestuclick(projid);
-                } else {
-                    navigate('clgmain');
-                }
-            }
-        } catch (error) {
-            console.error('Error fetching data:', error);
-        }
-    };
-    const handleYearChange = (event) => {
-        setSelectedYear(event.target.value);
-        setstack((prevStack) => {
-            const newStack = [...prevStack];
-            newStack[0][3] = event.target.value;
-            return newStack;
-        });
-    };
-    useEffect(() => {
-        fetchData();
+  const [display, setDisplay] = useState(0);
+  const [suggestions, setSugesstions] = useState([]);
+  const [sendDataToStudent, setSendDataToStudent] = useState(null);
+  const [collegedetail, setCollegedetail] = useState([]);
+  const [isProfileVisible, setIsProfileVisible] = useState(false);
+  const [stack, setstack] = useState([[0, "Upload Date", false, 2024]]);
+  const [selectedYear, setSelectedYear] = useState("2024");
+  const [yearCount, setYearCount] = useState(null);
+
+  const toggleDashboard1 = () => setIsProfileVisible((prev) => !prev);
+
+  const handlesearch = async (inputData) => {
+    try {
+      if (inputData !== "") {
+        const response = await axios.get(
+          `${BACKEND_URL}/en/getsearchbycollege?term=${inputData}`
+        );
+        setSugesstions(response.data);
+        setDisplay(1);
+        setstack((prev) => [...prev, [1, inputData]]);
+      }
+    } catch (error) {
+      console.error("Error fetching suggestions:", error);
+    }
+  };
+
+  const deletesession = async () => {
+    try {
+      await axios.post(`${BACKEND_URL}/en/deletesession`);
+      await checkSession();
+    } catch (error) {
+      console.error("Error deleting session:", error);
+    }
+  };
+
+  const [receivedData, setReceivedData] = useState({ sort_by: "Upload Date", order: false });
+
+  const handleclick = (data) => {
+    setDisplay(2);
+    setSendDataToStudent(data);
+    setstack((prev) => [...prev, [2, data]]);
+  };
+  const handlestuclick = (data) => {
+    setDisplay(3);
+    setSendDataToStudent(data);
+    setstack((prev) => [...prev, [3, data]]);
+  };
+
+  const updateReceivedData = (data) => {
+    setReceivedData((prev) => ({ ...prev, ...data }));
+    setstack((prev) => {
+      const next = [...prev];
+      next[0][1] = data.sort_by ?? next[0][1];
+      next[0][2] = data.order ?? next[0][2];
+      return next;
+    });
+  };
+
+  const FilterData = useCallback((data) => updateReceivedData(data), []);
+  const CategoryData = useCallback((data) => updateReceivedData(data), []);
+
+  const killpage = async () => {
+    const len = stack.length;
+    if (stack[len - 2][0] === 0) {
+      setDisplay(0);
+      updateReceivedData({ sort_by: stack[len - 2][1], order: stack[len - 2][2] });
+      setSelectedYear(stack[len - 2][3]);
+    } else if (stack[len - 2][0] === 1) {
+      const response = await axios.get(
+        `${BACKEND_URL}/en/getsearchbycollege?term=${stack[len - 2][1]}`
+      );
+      setSugesstions(response.data);
+      setDisplay(1);
+    } else if (stack[len - 2][0] === 2) {
+      setDisplay(2);
+      setSendDataToStudent(stack[len - 2][1]);
+    } else if (stack[len - 2][0] === 3) {
+      setDisplay(3);
+      setSendDataToStudent(stack[len - 2][1]);
+    }
+    setstack((prev) => {
+      const next = [...prev];
+      next.pop();
+      return next;
+    });
+  };
+
+  const handlecollegedetail = async () => {
+    try {
+      const response = await axios.get(`${BACKEND_URL}/en/getcollegedetails`);
+      setCollegedetail(response.data);
+    } catch (error) {
+      console.error("error occurred:", error);
+    }
+  };
+
+  const fetchData = async () => {
+    try {
+      if (projid) {
+        const response = await axios.get(
+          `${BACKEND_URL}/en/validateurl?projid=${projid}`
+        );
+        if (response.data === 1) handleclick(projid);
+        else if (response.data === 2) handlestuclick(projid);
+        else navigate("clgmain");
+      }
+    } catch (error) {
+      console.error("Error fetching data:", error);
+    }
+  };
+
+  const handleYearChange = (event) => {
+    setSelectedYear(event.target.value);
+    setstack((prev) => {
+      const next = [...prev];
+      next[0][3] = event.target.value;
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [projid]);
-    return (
-        <div className='body1'>
-            <CollegeHeader
-                takedata={CategoryData}
-                handlesearch={handlesearch}
-                handlecollegedetail={handlecollegedetail}
-                toggleDashboard1={toggleDashboard1}
-            />
-            {display === 0 && <FiltersCollege sendDataToParent={FilterData} />}
-            <div
-                className={`pbox no-print ${
-                    isProfileVisible ? 'unblurred-content' : ''
-                }`}
-                style={{ display: isProfileVisible ? 'block' : 'none' }}
-            >
-                <div className='two'>
-                    <div className='pp'>
-                        <div className='pphoto'>
-                            <FontAwesomeIcon
-                                icon={faUser}
-                                className='profileset-icon1'
-                            />
-                        </div>
-                    </div>
-                    <p>{collegedetail.college_name}</p>
-                </div>
-                <div class='pelement'>
-                    <div className='para'>
-                        <p>{collegedetail.email_address} </p>
-                    </div>
-                    <hr />
-                    <div className='logout' onClick={deletesession}>
-                        {' '}
-                        <p>
-                            LogOut
-                            <span>
-                                <i class='fas fa-sign-out-alt'></i>
-                            </span>
-                        </p>
-                    </div>
-                </div>
+  }, [projid]);
+
+  useEffect(() => {
+    handlecollegedetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchCount = async () => {
+      try {
+        const response = await axios.get(
+          `${BACKEND_URL}/en/getnoofprj?term=${selectedYear}`
+        );
+        if (!cancelled) setYearCount(response.data);
+      } catch (error) {
+        if (!cancelled) setYearCount(null);
+      }
+    };
+    fetchCount();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedYear]);
+
+  const openUpload = () => window.open(`/ProjectUploadForm`, "_blank");
+
+  const activeKey = display === 3 ? "students" : display === 0 ? "dashboard" : "dashboard";
+  const nav = [
+    { key: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" />, to: "/clgmain" },
+    { key: "students", label: "Students", icon: <Users className="h-4 w-4" />, to: "/clgmain" },
+    { key: "upload", label: "Upload", icon: <Upload className="h-4 w-4" />, to: "/ProjectUploadForm" },
+  ];
+
+  const collegeName = collegedetail?.college_name || "College dashboard";
+
+  return (
+    <div className="min-h-screen bg-muted/30">
+      <CollegeHeader
+        takedata={CategoryData}
+        handlesearch={handlesearch}
+        handlecollegedetail={handlecollegedetail}
+        toggleDashboard1={toggleDashboard1}
+      />
+      <AppShell
+        user={collegedetail?.college_name ? { name: collegedetail.college_name, email: collegedetail.email_address } : null}
+        onLogout={deletesession}
+        nav={nav}
+        active={activeKey}
+        wide
+      >
+        {isProfileVisible && collegedetail?.college_name && (
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 text-card-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="bg-brand-gradient grid h-10 w-10 place-items-center rounded-xl text-white shadow-lg shadow-indigo-600/25">
+                <GraduationCap className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-display font-semibold">{collegedetail.college_name}</p>
+                <p className="text-sm text-muted-foreground">{collegedetail.email_address}</p>
+              </div>
             </div>
-            <div
-                className={`bodyy1 ${
-                    isProfileVisible ? 'blur-background' : ''
-                }`}
+            <button
+              onClick={deletesession}
+              className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-destructive hover:underline sm:self-auto"
             >
-                {display === 0 && (
-                    <Graph
-                        receivedData={receivedData}
-                        selectedYear={selectedYear}
-                        handleYearChange={handleYearChange}
-                        handleclick={handleclick}
-                    />
-                )}
-                {display === 1 && (
-                    <DomainClick
-                        handleclick={handleclick}
-                        handlebackClick={killpage}
-                        suggestions={suggestions}
-                    />
-                )}
-                {display === 2 && (
-                    <Collegeprojectportfolio
-                        studata={sendDataToStudent}
-                        dis={killpage}
-                        handlestuclick={handlestuclick}
-                    />
-                )}
-                {display === 3 && (
-                    <StudentDataclg
-                        studata={sendDataToStudent}
-                        dis={killpage}
-                        handleclick={handleclick}
-                    />
-                )}
+              <LogOut className="h-4 w-4" /> Log out
+            </button>
+          </div>
+        )}
+        {display === 0 && (
+          <Card className="bg-brand-gradient mb-5 overflow-hidden border-0 text-white shadow-xl shadow-indigo-600/20">
+            <div className="relative px-5 py-6 sm:px-8 sm:py-8">
+              <div
+                className="pointer-events-none absolute inset-0 opacity-30"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(420px 180px at 85% 10%, rgba(255,255,255,0.35), transparent), radial-gradient(360px 200px at 10% 100%, rgba(255,255,255,0.18), transparent)",
+                }}
+              />
+              <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0">
+                  <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-white/70">
+                    <GraduationCap className="h-3.5 w-3.5" /> College overview
+                  </p>
+                  <h1 className="font-display truncate text-2xl font-bold tracking-tight sm:text-3xl">
+                    {collegeName}
+                  </h1>
+                  <p className="mt-1 max-w-xl text-sm text-white/80">
+                    {collegedetail?.email_address || "Track uploads, domains and student work in one place."}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <Badge className="border-white/25 bg-white/15 text-white hover:bg-white/20">
+                      <FolderKanban className="mr-1 h-3 w-3" />
+                      {yearCount ?? "—"} projects in {selectedYear}
+                    </Badge>
+                    <Badge className="border-white/25 bg-white/15 text-white hover:bg-white/20">
+                      <CalendarDays className="mr-1 h-3 w-3" />
+                      Sorted by {receivedData.sort_by}
+                      {receivedData.order ? " · Asc" : " · Desc"}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Button
+                    onClick={openUpload}
+                    className="rounded-full bg-white text-indigo-700 shadow-lg hover:bg-white/90"
+                  >
+                    <Upload className="h-4 w-4" /> Upload project
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      toggleDashboard1();
+                      handlecollegedetail();
+                    }}
+                    className="rounded-full border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                  >
+                    View profile
+                  </Button>
+                </div>
+              </div>
             </div>
-        </div>
-    );
+          </Card>
+        )}
+        {display === 0 && <FiltersCollege sendDataToParent={FilterData} />}
+        {display === 0 && (
+          <Graph
+            receivedData={receivedData}
+            selectedYear={selectedYear}
+            handleYearChange={handleYearChange}
+            handleclick={handleclick}
+          />
+        )}
+        {display === 1 && (
+          <DomainClick handleclick={handleclick} handlebackClick={killpage} suggestions={suggestions} />
+        )}
+        {display === 2 && (
+          <Collegeprojectportfolio studata={sendDataToStudent} dis={killpage} handlestuclick={handlestuclick} />
+        )}
+        {display === 3 && (
+          <StudentDataclg studata={sendDataToStudent} dis={killpage} handleclick={handleclick} />
+        )}
+      </AppShell>
+    </div>
+  );
 };
+
 export default CollegeMain;

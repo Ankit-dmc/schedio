@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
-import Header from './Header';
-import Sider from './Sider';
-import './new-user.css';
+import { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowRight, KeyRound } from 'lucide-react';
+import { AuthLayout } from './auth-layout';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Alert, AlertDescription } from './ui/alert';
+import { Spinner } from './ui/spinner';
+import { BACKEND_URL } from "../lib/backend";
 
 export default function ForgotPassword() {
-    const year = new Date().getFullYear();
     const navigate = useNavigate();
+    const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         username: '',
     });
@@ -17,14 +22,19 @@ export default function ForgotPassword() {
     );
     const handleSubmit = async (event) => {
         event.preventDefault();
-        const response = await axios.post(
-            `${process.env.REACT_APP_BACKEND_URL}/en/fpassword`,
-            formData
-        );
-        if (response.data.message === 'User does not exist') {
-            setErrorMessage('User does not exist');
-        } else {
-            navigate('/Check-email');
+        setLoading(true);
+        try {
+            const response = await axios.post(
+                `${BACKEND_URL}/en/fpassword`,
+                formData
+            );
+            if (response.data.message === 'User does not exist') {
+                setErrorMessage('User does not exist');
+            } else {
+                navigate('/Check-email');
+            }
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -36,53 +46,58 @@ export default function ForgotPassword() {
     };
 
     return (
-        <div className='abc20'>
-            <Header />
-            <Sider />
-            <div className='content120' id='bodyy20'>
-                <div id='body-content20'>
-                    <p className='create20'>Enter registered mail</p>
-
-                    <form onSubmit={handleSubmit}>
-                        <input
-                            className='username20'
-                            type='email'
-                            name='username'
-                            placeholder='Email'
-                            minLength={3}
-                            value={formData.username}
-                            onChange={handleInputChange}
-                            required
-                            autoComplete='username'
-                        />
-                        <br />
-                        <button type='submit'>
-                            Next{' '}
-                            <i
-                                className='fa-solid fa-arrow-right'
-                                style={{ color: '#417ce1' }}
-                            ></i>
-                        </button>
-                    </form>
-                </div>
-                <div className='err20'>
-                    {errorMessage && <p>{errorMessage}</p>}
-                </div>
-                <div className='sighnup20'>
-                    <p>
-                        New to project?<Link to='/'>Sign up</Link>
+        <AuthLayout
+            title="Reset your password"
+            description="Enter your registered email and we'll send you a secure reset link."
+            footer={
+                <>
+                    Remember it now?{' '}
+                    <Link to="/SignIn" className="font-medium text-primary hover:underline">
+                        Back to log in
+                    </Link>
+                    <div className="mt-2">
+                        New to Schedio?{' '}
+                        <Link to="/wru" className="font-medium text-primary hover:underline">
+                            Sign up
+                        </Link>
+                        {' · '}
+                        <Link to="/t&c" className="underline">
+                            Terms and conditions
+                        </Link>
+                    </div>
+                </>
+            }
+        >
+            {errorMessage && (
+                <Alert variant="destructive">
+                    <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+            )}
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="username">Email</Label>
+                    <Input
+                        id="username"
+                        type="email"
+                        name="username"
+                        placeholder="you@example.com"
+                        minLength={3}
+                        value={formData.username}
+                        onChange={handleInputChange}
+                        required
+                        autoComplete="username"
+                    />
+                    <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+                        <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        The link expires after a short time. If it expires, request a new one.
                     </p>
                 </div>
-                <div className='terms20'>
-                    <hr />
-                    <p>
-                        <br /> <Link to='/t&c'>Terms and conditions</Link>
-                    </p>
-                </div>
-                <div className='copyrights'>
-                    <p>Copyright © {year}</p>
-                </div>
-            </div>
-        </div>
+                <Button type="submit" className="w-full rounded-full" disabled={loading}>
+                    {loading && <Spinner className="mr-2" />}
+                    {loading ? 'Sending…' : 'Send reset link'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+            </form>
+        </AuthLayout>
     );
 }

@@ -158,11 +158,16 @@ To run the project locally, follow these steps.
    BACKEND_PORT=3001
    ```
 
-   The frontend also needs `REACT_APP_BACKEND_URL=http://localhost:3001`
+   The frontend also needs `VITE_BACKEND_URL=http://localhost:3001`
    (in `frontend/.env`) pointing at the backend.
+   (`REACT_APP_BACKEND_URL` is still accepted as a fallback.)
 
-4. Start the project (from the `backend/` folder — the `build` script lives there
-   and builds the frontend, then serves it from Express):
+4. Start the project in dev (Vite + Express):
+   ```sh
+   cd frontend && npm run dev
+   ```
+   Or build + serve from Express (the `build` script lives in `backend/`
+   and builds the frontend via Vite, then serves it from Express):
    ```sh
    cd backend && npm run build && node index.js
    ```
@@ -187,7 +192,7 @@ To run the project locally, follow these steps.
    geminiapi=your-gemini-api-key
    url=mongodb://your-connection-url/database-name?retryWrites=true&w=majority
    FRONTEND_URL=http://localhost:3000
-   REACT_APP_BACKEND_URL=http://localhost:3001
+   VITE_BACKEND_URL=http://localhost:3001
    ```
 
 3. Build the image:
@@ -219,7 +224,7 @@ To run the project locally, follow these steps.
 3. Build the image:
 
    ```sh
-   docker build -f production.Dockerfile --build-arg REACT_APP_BACKEND_URL="website-url" -t app-prod .
+   docker build -f production.Dockerfile --build-arg VITE_BACKEND_URL="website-url" -t app-prod .
    ```
 
 4. Run the container:

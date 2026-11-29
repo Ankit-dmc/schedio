@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img" aria-label="Software Development">
+  <defs>
+    <linearGradient id="software-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#334155" />
+      <stop offset="1" stop-color="#0f172a" />
+    </linearGradient>
+  </defs>
+  <rect width="640" height="280" fill="url(#software-bg)" />
+  <circle cx="560" cy="230" r="120" fill="#ffffff" opacity="0.06" />
+  <circle cx="60" cy="40" r="90" fill="#ffffff" opacity="0.06" />
+  <g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.95">
+    <circle cx="236" cy="140" r="46" />
+    <circle cx="236" cy="140" r="16" fill="#ffffff" />
+    <path d="M236 78v22M236 180v22M174 140h22M276 140h22M192 96l16 16M264 168l16 16M280 96l-16 16M208 168l-16 16" />
+    <path d="M356 112h96M356 140h132M356 168h72" />
+  </g>
+</svg>

@@ -32,10 +32,7 @@ const AboutUs = () => {
                     <div className="flex items-center gap-1.5">
                         <ThemeToggle />
                         <Button variant="ghost" size="sm" asChild className="rounded-full">
-                            <Link to="/SignIn">Sign in</Link>
-                        </Button>
-                        <Button size="sm" asChild className="rounded-full shadow-lg shadow-indigo-600/25">
-                            <Link to="/wru">Sign up</Link>
+                            <Link to="/">Back to home</Link>
                         </Button>
                     </div>
                 </div>

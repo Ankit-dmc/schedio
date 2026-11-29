@@ -23,17 +23,20 @@ export default defineConfig({
   build: {
     outDir: "../backend/build",
     emptyOutDir: true,
-    chunkSizeWarningLimit: 600,
-    rolldownOptions: {
+    chunkSizeWarningLimit: 2000,
+    // Single self-contained IIFE bundle (no import/export statements).
+    // Reason: this repo serves the SPA as static files from the Express
+    // backend deployed on Vercel with legacy `builds: [{ src: "*.js" }]`.
+    // Vercel compiles every ESM .js file to CommonJS ("Node.js functions
+    // are compiled from ESM to CommonJS"), which breaks real-ESM Vite
+    // chunks in the browser (`exports is not defined` -> blank page).
+    // An IIFE bundle has no module syntax, so it is served untouched —
+    // the same shape CRA/webpack emitted before the Vite migration.
+    assetsInlineLimit: 100000000,
+    rollupOptions: {
       output: {
-        advancedChunks: {
-          groups: [
-            { name: "react", test: /node_modules[\\/](react|react-dom|react-router-dom|@remix-run)/ },
-            { name: "radix", test: /node_modules[\\/]@radix-ui/ },
-            { name: "charts", test: /node_modules[\\/]chart\.js/ },
-            { name: "syntax", test: /node_modules[\\/](react-syntax-highlighter|refractor|prismjs)/ },
-          ],
-        },
+        format: "iife",
+        inlineDynamicImports: true,
       },
     },
   },

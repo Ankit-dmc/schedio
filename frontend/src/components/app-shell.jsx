@@ -20,14 +20,17 @@ function initialsOf(name = "") {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function AppTopbar({ user, onLogout, nav = [], active }) {
+export function AppTopbar({ user, onLogout, nav = [], active, search, actions }) {
   const navigate = useNavigate();
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
         <Brand />
+        {search && (
+          <div className="ml-2 hidden min-w-0 max-w-2xl flex-1 items-center md:flex">{search}</div>
+        )}
         {nav.length > 0 && (
-          <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Primary">
+          <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label="Primary">
             {nav.map((item) => (
               <Button
                 key={item.key}
@@ -43,6 +46,7 @@ export function AppTopbar({ user, onLogout, nav = [], active }) {
           </nav>
         )}
         <div className="ml-auto flex items-center gap-1.5">
+          {actions}
           <ThemeToggle />
           {user ? (
             <DropdownMenu>
@@ -92,6 +96,9 @@ export function AppTopbar({ user, onLogout, nav = [], active }) {
           )}
         </div>
       </div>
+      {search && (
+        <div className="border-t border-border/60 px-4 py-2 md:hidden">{search}</div>
+      )}
       {nav.length > 0 && (
         <div className="border-t border-border/60 px-4 py-2 lg:hidden">
           <div className="flex gap-1.5 overflow-x-auto">
@@ -114,10 +121,10 @@ export function AppTopbar({ user, onLogout, nav = [], active }) {
   );
 }
 
-export function AppShell({ user, onLogout, nav, active, children, wide = false }) {
+export function AppShell({ user, onLogout, nav, active, search, actions, children, wide = false }) {
   return (
     <div className="min-h-screen bg-[radial-gradient(1200px_400px_at_50%_-80px,oklch(0.4889_0.2178_277.04/0.12),transparent),radial-gradient(900px_320px_at_90%_0px,oklch(0.6549_0.1819_275.87/0.1),transparent)] dark:bg-[radial-gradient(1200px_400px_at_50%_-80px,oklch(0.6549_0.1819_275.87/0.14),transparent)]">
-      <AppTopbar user={user} onLogout={onLogout} nav={nav} active={active} />
+      <AppTopbar user={user} onLogout={onLogout} nav={nav} active={active} search={search} actions={actions} />
       <main className={`mx-auto w-full px-4 py-6 sm:px-6 sm:py-8 ${wide ? "max-w-[1400px]" : "max-w-7xl"}`}>
         {children}
       </main>

@@ -165,7 +165,7 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card className="card-lift">
           <CardHeader className="flex flex-row items-center gap-2.5 space-y-0 pb-3">
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-indigo-500/10 text-indigo-500 dark:text-indigo-300">
@@ -230,7 +230,7 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
           </span>
         </h3>
         {loadingProjects ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((i) => (
               <div key={i} className="space-y-2 rounded-xl border bg-card p-4">
                 <Skeleton className="h-12 w-12 rounded-full" />
@@ -240,11 +240,11 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
             ))}
           </div>
         ) : projects.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((project, index) => (
               <Card
                 key={index}
-                className="card-lift cursor-pointer"
+                className="card-lift min-w-0 cursor-pointer"
                 onClick={() => handleclick(project._id)}
               >
                 <CardContent className="flex gap-3 pt-6">

@@ -271,11 +271,11 @@ function HRMAIN({ checkSession }) {
   );
 
   const renderStudentGrid = (list) => (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {list.map((student, index) => {
         const saved = savedIds.includes(student._id);
         return (
-          <Card key={index} className="card-lift group cursor-pointer" onClick={() => openstuinfo(student._id)}>
+          <Card key={index} className="card-lift group min-w-0 cursor-pointer" onClick={() => openstuinfo(student._id)}>
             <CardContent className="flex gap-3 pt-6">
               <Avatar className="h-14 w-14 shrink-0 ring-1 ring-border">
                 <AvatarImage src={`${BACKEND_URL}/en/image/${student.photo}`} alt="" />
@@ -312,11 +312,11 @@ function HRMAIN({ checkSession }) {
   );
 
   const renderProjectGrid = (list) => (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {list.map((s) => {
         const saved = savedIds.includes(s._id);
         return (
-          <div key={s._id} className="card-lift relative rounded-xl">
+          <div key={s._id} className="card-lift relative min-w-0 rounded-xl">
             <div
               role="button"
               tabIndex={0}

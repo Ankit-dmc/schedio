@@ -14,32 +14,32 @@ import { BACKEND_URL } from "../lib/backend";
 const DOMAINS = [
   {
     name: "Healthcare",
-    img: "https://www.national.edu/wp-content/uploads/2021/11/Nov_4_iStock-1127069581-scaled.jpeg",
+    img: "/domains/healthcare.svg",
   },
   {
     name: "Artificial Intelligence and Robotics",
     label: "Artificial Intelligence",
-    img: "https://assets-global.website-files.com/61845f7929f5aa517ebab941/6440f9477c2a321f0dd6ab61_How%20Artificial%20Intelligence%20(AI)%20Is%20Used%20In%20Biometrics.jpg",
+    img: "/domains/ai-robotics.svg",
   },
   {
     name: "Web development",
     label: "Web Development",
-    img: "https://sklc-tinymce-2021.s3.amazonaws.com/comp/2023/04/full-stack%20web%20development_1681290664.png",
+    img: "/domains/web-development.svg",
   },
   {
     name: "Software development",
     label: "Software development",
-    img: "https://blog.planview.com/wp-content/uploads/2020/01/Top-6-Software-Development-Methodologies.jpg",
+    img: "/domains/software-development.svg",
   },
   {
     name: "E-Commerce and Marketplace development",
     label: "E-Commerce and Marketplace development",
-    img: "https://product.hstatic.net/200000388585/product/khoa-ecommerce-leader_499927079ba847f1b0e4f8ec44fa3d90_1024x1024.jpg",
+    img: "/domains/ecommerce.svg",
   },
   {
     name: "Cyber Security",
     label: "Cyber Security",
-    img: "https://www.ctemag.com/sites/default/files/page_images/blockchain-tech-manufacturing.jpg",
+    img: "/domains/cyber-security.svg",
   },
 ];
 

@@ -252,7 +252,7 @@ const Graph = ({ handleclick, receivedData, selectedYear, handleYearChange }) =>
         }
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card className="card-lift overflow-hidden">
           <CardHeader className="flex flex-row items-center gap-3 space-y-0">
             <span className="bg-brand-gradient grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white shadow-lg shadow-indigo-600/25">
@@ -293,7 +293,7 @@ const Graph = ({ handleclick, receivedData, selectedYear, handleYearChange }) =>
           <h2 className="font-display text-lg font-semibold tracking-tight">Projects</h2>
         </div>
         {loading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="space-y-2 rounded-xl border bg-card p-3">
                 <Skeleton className="aspect-video w-full rounded-lg" />
@@ -305,7 +305,7 @@ const Graph = ({ handleclick, receivedData, selectedYear, handleYearChange }) =>
         ) : suggestions.length === 0 ? (
           <NothingHere title="Nothing here" description="No projects found for the selected filters. Try clearing filters or picking another year." />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {suggestions.map((suggestion) => (
               <div
                 key={suggestion._id}
@@ -318,7 +318,7 @@ const Graph = ({ handleclick, receivedData, selectedYear, handleYearChange }) =>
                     handleclick(suggestion._id);
                   }
                 }}
-                className="card-lift cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="card-lift min-w-0 cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ProjectCard projinfo={suggestion} />
               </div>

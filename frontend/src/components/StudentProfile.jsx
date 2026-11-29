@@ -226,12 +226,12 @@ export default function StudentProfile({
                   description="Projects you are part of will show up here."
                 />
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {studentproj.map((suggestion) => (
                     <div
                       key={suggestion._id}
                       onClick={() => handleclick && handleclick(suggestion._id)}
-                      className="cursor-pointer"
+                      className="min-w-0 cursor-pointer"
                     >
                       <ProjectCard projinfo={suggestion} />
                     </div>

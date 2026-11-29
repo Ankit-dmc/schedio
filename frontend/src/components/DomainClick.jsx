@@ -39,7 +39,7 @@ export default function DomainClick({ suggestions, handlebackClick, handleclick 
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((suggestion) => (
             <div
               key={suggestion._id}
@@ -52,7 +52,7 @@ export default function DomainClick({ suggestions, handlebackClick, handleclick 
                   handleclick(suggestion._id);
                 }
               }}
-              className="card-lift cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="card-lift min-w-0 cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ProjectCard projinfo={suggestion} />
             </div>

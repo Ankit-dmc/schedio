@@ -107,7 +107,7 @@ export default function HomePage({ handleOptionClick, handleDomainClick, handlec
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {DOMAINS.map((d) => (
           <button
             key={d.name}
@@ -159,7 +159,7 @@ export default function HomePage({ handleOptionClick, handleDomainClick, handlec
       </Card>
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="space-y-2 rounded-2xl border border-border/70 bg-card p-3">
               <Skeleton className="aspect-video w-full rounded-xl" />
@@ -180,12 +180,12 @@ export default function HomePage({ handleOptionClick, handleDomainClick, handlec
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((suggestion) => (
             <div
               key={suggestion._id || suggestion.Project_Name}
               onClick={() => handleclick && handleclick(suggestion._id)}
-              className="cursor-pointer"
+              className="min-w-0 cursor-pointer"
             >
               <div className="mb-1.5 px-1 text-xs text-muted-foreground">
                 {suggestion.College}{" "}

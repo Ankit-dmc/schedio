@@ -15,27 +15,27 @@ const TECH_TILES = [
   {
     key: "python",
     label: "Python",
-    img: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Python-logo-notext.svg/800px-Python-logo-notext.svg.png",
+    img: "/tech/python.svg",
   },
   {
     key: "java",
     label: "Java",
-    img: "https://cdn4.iconfinder.com/data/icons/logos-and-brands/512/181_Java_logo_logos-512.png",
+    img: "/tech/java.svg",
   },
   {
     key: "cpp",
     label: "C++",
-    img: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/ISO_C%2B%2B_Logo.svg/1200px-ISO_C%2B%2B_Logo.svg.png",
+    img: "/tech/cpp.svg",
   },
   {
     key: "javascript",
     label: "JavaScript",
-    img: "https://www.freepnglogos.com/uploads/javascript-png/javascript-logo-transparent-logo-javascript-images-3.png",
+    img: "/tech/javascript.svg",
   },
   {
     key: "mern",
     label: "MERN",
-    img: "https://inzint.com/wp-content/uploads/2023/02/Features-of-Mern-stack-development-services-You-Should-Know-1.png",
+    img: "/tech/mern.svg",
   },
 ];
 
@@ -212,7 +212,7 @@ export default function ProjectDisplay({ handleskillprj, handleclick, handleskil
       </div>
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="space-y-2 rounded-2xl border border-border/70 bg-card p-3">
               <Skeleton className="aspect-video w-full rounded-xl" />
@@ -233,12 +233,12 @@ export default function ProjectDisplay({ handleskillprj, handleclick, handleskil
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {randomprj.map((suggestion) => (
             <div
               key={suggestion._id}
               onClick={() => handleclick && handleclick(suggestion._id)}
-              className="cursor-pointer"
+              className="min-w-0 cursor-pointer"
             >
               <ProjectCard projinfo={suggestion} />
             </div>

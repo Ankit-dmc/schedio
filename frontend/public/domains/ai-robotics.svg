@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img" aria-label="Artificial Intelligence and Robotics">
+  <defs>
+    <linearGradient id="ai-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c3aed" />
+      <stop offset="1" stop-color="#4f46e5" />
+    </linearGradient>
+  </defs>
+  <rect width="640" height="280" fill="url(#ai-bg)" />
+  <circle cx="560" cy="44" r="110" fill="#ffffff" opacity="0.08" />
+  <circle cx="70" cy="240" r="96" fill="#ffffff" opacity="0.08" />
+  <g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.95">
+    <rect x="238" y="92" width="164" height="126" rx="26" />
+    <path d="M320 92V62" />
+    <circle cx="320" cy="50" r="11" fill="#ffffff" stroke="none" />
+    <circle cx="288" cy="150" r="12" fill="#ffffff" stroke="none" />
+    <circle cx="352" cy="150" r="12" fill="#ffffff" stroke="none" />
+    <path d="M292 186h56" />
+    <path d="M238 130h-26v58h26" />
+    <path d="M402 130h26v58h-26" />
+  </g>
+  <g fill="#ffffff" opacity="0.22">
+    <circle cx="170" cy="96" r="7" />
+    <circle cx="486" cy="80" r="7" />
+    <circle cx="150" cy="190" r="7" />
+    <circle cx="500" cy="206" r="7" />
+  </g>
+</svg>

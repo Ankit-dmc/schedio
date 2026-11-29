@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AppShell } from "./app-shell";
-import Header from "./hrheader";
 import Filters from "./filters";
 import StudentData from "./StudentData";
 import ProjectPortfolio from "./ProjectPortfolio";
@@ -52,7 +51,6 @@ function HRMAIN({ checkSession }) {
   const [display, setDisplay] = useState(0);
   const [students, setStudents] = useState([]);
   const [receivedData, setReceivedData] = useState({ category: "Any", college_name: "Any", sort_by: "Upload Date", order: false });
-  const [, setSearchData] = useState({ type: "Project Search", search: "" });
   const [isProfileVisible, setIsProfileVisible] = useState(false);
   const [projects, setProjects] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -85,20 +83,6 @@ function HRMAIN({ checkSession }) {
     setProjects(response.data);
     setDisplay(6);
     setstack((prev) => [...prev, [6, data]]);
-  };
-
-  const CategoryData = useCallback((data) => {
-    updatesearchData(data);
-    setCurrentPage(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const updatesearchData = (data) => {
-    if (data.search !== "") {
-      if (data.type === "Project Search") handlesearch(data.search);
-      else if (data.type === "Student Search") handlestusearch(data.search);
-    }
-    setSearchData((prev) => ({ ...prev, ...data }));
   };
 
   const handlestusearch = async (data) => {
@@ -185,6 +169,13 @@ function HRMAIN({ checkSession }) {
     }
   };
 
+  useEffect(() => {
+    // Load the recruiter profile on mount so the shared header knows the
+    // session is authenticated instead of falling back to signed-out CTAs.
+    handlehrdetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const deletesession = async () => {
     try {
       await axios.post(`${BACKEND_URL}/en/deletesession`);
@@ -247,6 +238,37 @@ function HRMAIN({ checkSession }) {
     { key: "students", label: "Students", icon: <Users className="h-4 w-4" />, to: "/hrmain" },
   ];
   const activeKey = display === 3 ? "bookmarks" : display === 4 ? "students" : "explore";
+
+  const headerSearch = (
+    <div className="flex w-full min-w-0 items-center gap-2">
+      <Select value={searchType} onValueChange={setSearchType}>
+        <SelectTrigger className="hidden w-[150px] shrink-0 rounded-full bg-muted/60 sm:flex">
+          <SelectValue placeholder="Search type" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="Project Search">Projects</SelectItem>
+          <SelectItem value="Student Search">Students</SelectItem>
+        </SelectContent>
+      </Select>
+      <div className="relative min-w-0 flex-1">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Search for projects or students"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") submitSearch();
+          }}
+          className="rounded-full bg-muted/60 pl-9"
+        />
+      </div>
+      <Button variant="secondary" size="sm" onClick={submitSearch} className="shrink-0 rounded-full">
+        <Search className="h-4 w-4" />
+        <span className="hidden sm:inline">Search</span>
+      </Button>
+    </div>
+  );
 
   const renderStudentGrid = (list) => (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -329,12 +351,12 @@ function HRMAIN({ checkSession }) {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <Header takedata={CategoryData} handlehrdetail={handlehrdetail} toggleDashboard1={toggleDashboard1} toggleDashboard={toggleDashboard} />
       <AppShell
         user={hrdetails?.hr_name ? { name: hrdetails.hr_name, email: hrdetails.email_address } : null}
         onLogout={deletesession}
         nav={nav}
         active={activeKey}
+        search={headerSearch}
         wide
       >
         {isProfileVisible && hrdetails?.hr_name && (

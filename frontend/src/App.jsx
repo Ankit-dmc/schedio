@@ -26,6 +26,7 @@ const FrontPage = lazy(() => import("./components/FrontPage"));
 const HomeComponents = lazy(() => import("./components/HomeComponents"));
 const TermsAndConditions = lazy(() => import("./components/TermsAndConditions"));
 const Instructions = lazy(() => import("./components/Instructions"));
+const AboutUs = lazy(() => import("./components/AboutUs"));
 
 axios.defaults.withCredentials = true;
 
@@ -216,6 +217,7 @@ export default function App() {
         />
         <Route path="/t&c" element={<TermsAndConditions />} />
         <Route path="/Ins" element={<Instructions />} />
+        <Route path="/about" element={<AboutUs />} />
         <Route path="/*" element={<Navigate to="/" />} />
         <Route
           path="/"

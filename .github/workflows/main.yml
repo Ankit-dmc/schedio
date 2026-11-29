@@ -3,9 +3,10 @@ name: Build frontend
 on:
   push:
 
-# No write access needed: build output is gitignored, never committed (M4).
+# The build job commits refreshed frontend output into backend/build, which
+# Vercel serves directly, so the workflow token needs write access.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:

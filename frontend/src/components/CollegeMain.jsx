@@ -9,10 +9,11 @@ import {
   FolderKanban,
   CalendarDays,
   ArrowUpRight,
+  Plus,
+  Search,
 } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AppShell } from "./app-shell";
-import CollegeHeader from "./CollegeHeader";
 import Graph from "./Graph";
 import FiltersCollege from "./FiltersCollege";
 import DomainClick from "./DomainClick";
@@ -21,6 +22,7 @@ import StudentDataclg from "./StudentDataclg";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
+import { Input } from "./ui/input";
 import { BACKEND_URL } from "../lib/backend";
 
 const CollegeMain = ({ checkSession }) => {
@@ -57,6 +59,7 @@ const CollegeMain = ({ checkSession }) => {
   const [stack, setstack] = useState([[0, "Upload Date", false, 2024]]);
   const [selectedYear, setSelectedYear] = useState("2024");
   const [yearCount, setYearCount] = useState(null);
+  const [searchterm, setSearchterm] = useState("");
 
   const toggleDashboard1 = () => setIsProfileVisible((prev) => !prev);
 
@@ -108,7 +111,6 @@ const CollegeMain = ({ checkSession }) => {
   };
 
   const FilterData = useCallback((data) => updateReceivedData(data), []);
-  const CategoryData = useCallback((data) => updateReceivedData(data), []);
 
   const killpage = async () => {
     const len = stack.length;
@@ -208,19 +210,51 @@ const CollegeMain = ({ checkSession }) => {
 
   const collegeName = collegedetail?.college_name || "College dashboard";
 
+  const submitSearch = () => {
+    if (searchterm.trim() !== "") handlesearch(searchterm);
+  };
+
+  const headerSearch = (
+    <div className="flex w-full min-w-0 items-center gap-2">
+      <div className="relative min-w-0 flex-1">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Search projects, students, skills..."
+          value={searchterm}
+          onChange={(event) => setSearchterm(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") submitSearch();
+          }}
+          className="rounded-full bg-muted/60 pl-9"
+        />
+      </div>
+      <Button variant="secondary" size="sm" onClick={submitSearch} className="shrink-0 rounded-full">
+        Search
+      </Button>
+    </div>
+  );
+
+  const headerActions = (
+    <Button size="sm" onClick={openUpload} className="rounded-full shadow-lg shadow-indigo-600/25">
+      <Plus className="h-4 w-4" />
+      <span className="hidden sm:inline">Add Project</span>
+    </Button>
+  );
+
   return (
     <div className="min-h-screen bg-muted/30">
-      <CollegeHeader
-        takedata={CategoryData}
-        handlesearch={handlesearch}
-        handlecollegedetail={handlecollegedetail}
-        toggleDashboard1={toggleDashboard1}
-      />
       <AppShell
         user={collegedetail?.college_name ? { name: collegedetail.college_name, email: collegedetail.email_address } : null}
         onLogout={deletesession}
         nav={nav}
         active={activeKey}
+        search={headerSearch}
+        actions={headerActions}
+        onProfile={() => {
+          toggleDashboard1();
+          handlecollegedetail();
+        }}
         wide
       >
         {isProfileVisible && collegedetail?.college_name && (

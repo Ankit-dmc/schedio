@@ -315,6 +315,8 @@ export default function HomeComponents({ checkSession }) {
       nav={NAV}
       active={active}
     >
+      {display !== 4 && (
+        <>
       {/* Welcome banner */}
       <Card className="bg-brand-gradient mb-6 overflow-hidden border-0 text-white">
         <CardContent className="relative flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
@@ -434,6 +436,8 @@ export default function HomeComponents({ checkSession }) {
           </Tabs>
         </CardContent>
       </Card>
+        </>
+      )}
 
       {display === 0 && (
         <HomePage

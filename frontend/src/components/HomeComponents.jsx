@@ -472,7 +472,7 @@ export default function HomeComponents({ checkSession }) {
           handleprojectprofile={handleprojectprofile}
         />
       )}
-      {display === 5 && <AboutUs />}
+      {display === 5 && <AboutUs embedded />}
     </AppShell>
   );
 }

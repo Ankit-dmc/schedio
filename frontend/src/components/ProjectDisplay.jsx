@@ -212,7 +212,7 @@ export default function ProjectDisplay({ handleskillprj, handleclick, handleskil
       </div>
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="space-y-2 rounded-2xl border border-border/70 bg-card p-3">
               <Skeleton className="aspect-video w-full rounded-xl" />
@@ -233,12 +233,12 @@ export default function ProjectDisplay({ handleskillprj, handleclick, handleskil
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {randomprj.map((suggestion) => (
             <div
               key={suggestion._id}
               onClick={() => handleclick && handleclick(suggestion._id)}
-              className="cursor-pointer"
+              className="min-w-0 cursor-pointer"
             >
               <ProjectCard projinfo={suggestion} />
             </div>

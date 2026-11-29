@@ -200,9 +200,9 @@ const FrontPage = () => {
               Code empowers evolution — where imagination meets achievement.
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((f) => (
-              <Card key={f.title} className="card-lift rounded-2xl border-border/70 shadow-lg shadow-indigo-600/[0.05]">
+              <Card key={f.title} className="card-lift min-w-0 rounded-2xl border-border/70 shadow-lg shadow-indigo-600/[0.05]">
                 <CardHeader>
                   <div className="bg-brand-gradient mb-3 grid h-10 w-10 place-items-center rounded-xl text-white shadow-lg shadow-indigo-600/25">
                     <f.icon className="h-5 w-5" />
@@ -226,7 +226,7 @@ const FrontPage = () => {
                 From signup to shortlist in 3 steps
               </h2>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {steps.map((s, i) => (
                 <Card key={s.title} className="card-lift relative rounded-2xl border-border/70">
                   <CardContent className="p-6">
@@ -254,7 +254,7 @@ const FrontPage = () => {
               Built for every side of hiring
             </h2>
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {roles.map((r) => (
               <Card key={r.title} className="card-lift flex flex-col rounded-2xl border-border/70 shadow-lg shadow-indigo-600/[0.05]">
                 <CardHeader>

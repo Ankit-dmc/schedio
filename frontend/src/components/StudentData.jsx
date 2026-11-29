@@ -205,7 +205,7 @@ export default function StudentData({
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="rounded-2xl">
           <CardHeader className="pb-2">
             <CardTitle className="font-display flex items-center gap-2 text-base">
@@ -269,11 +269,11 @@ export default function StudentData({
         </h3>
         <Separator />
         {projects.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((project, index) => (
               <Card
                 key={project._id || index}
-                className="card-lift cursor-pointer overflow-hidden rounded-2xl"
+                className="card-lift min-w-0 cursor-pointer overflow-hidden rounded-2xl"
                 onClick={() => openproject && openproject(project._id)}
               >
                 <div className="bg-brand-gradient relative aspect-video w-full overflow-hidden">

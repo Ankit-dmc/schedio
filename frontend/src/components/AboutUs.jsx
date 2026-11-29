@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Mail, Target, Workflow, Users, ArrowRight } from "lucide-react";
+import { Mail, Target, Workflow, Users } from "lucide-react";
 import { Brand, PageHeader } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui/button";
@@ -23,31 +23,29 @@ const sections = [
     },
 ];
 
-const AboutUs = () => {
+const AboutUs = ({ embedded = false }) => {
+    const MainTag = embedded ? "div" : "main";
     return (
-        <div className="flex min-h-screen flex-col bg-background">
-            <header className="glass sticky top-0 z-40 border-b border-border/60">
-                <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-                    <Brand />
-                    <div className="flex items-center gap-1.5">
-                        <ThemeToggle />
-                        <Button variant="ghost" size="sm" asChild className="rounded-full">
-                            <Link to="/">Back to home</Link>
-                        </Button>
+        <div className={embedded ? "space-y-6" : "flex min-h-screen flex-col bg-background"}>
+            {!embedded && (
+                <header className="glass sticky top-0 z-40 border-b border-border/60">
+                    <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+                        <Brand />
+                        <div className="flex items-center gap-1.5">
+                            <ThemeToggle />
+                            <Button variant="ghost" size="sm" asChild className="rounded-full">
+                                <Link to="/">Back to home</Link>
+                            </Button>
+                        </div>
                     </div>
-                </div>
-            </header>
-            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+                </header>
+            )}
+            <MainTag className={embedded ? "" : "mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12"}>
                 <PageHeader
                     eyebrow="About Schedio"
                     title="Talent you can verify"
                     description="We connect students, colleges and recruiters around real, explorable project work."
-                    backTo="/"
-                    actions={
-                        <Button asChild className="rounded-full">
-                            <Link to="/wru">Get started <ArrowRight className="h-4 w-4" /></Link>
-                        </Button>
-                    }
+                    backTo={embedded ? undefined : "/"}
                 />
                 <div className="mb-4 flex justify-start">
                     <Badge variant="secondary" className="rounded-full">Our story</Badge>
@@ -111,7 +109,7 @@ const AboutUs = () => {
                         </Button>
                     </CardContent>
                 </Card>
-            </main>
+            </MainTag>
         </div>
     );
 };

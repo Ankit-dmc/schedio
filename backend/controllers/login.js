@@ -97,6 +97,11 @@ const getsignupCollege = async (req, res) => {
 
 //SESSION_CHECKER
 const checkSessionEndpoint = async (req, res) => {
+    // Indeterminate session state (store unreachable) is a retryable 503,
+    // not signed-out: callers treat non-401 responses as transient.
+    if (!req.session) {
+        return res.status(503).json({ error: 'Session unavailable, please retry' });
+    }
     if (req.session.loggedInemail) {
         //if exists condition will be true
         res.json([
@@ -858,6 +863,11 @@ const getteam = async (req, res) => {
 };
 
 const deletesession = async (req, res) => {
+    // Fail closed when the session state is indeterminate: pretending logout
+    // succeeded while the store is unreachable leaves a live session behind.
+    if (!req.session) {
+        return res.status(503).json({ error: 'Session unavailable, please retry' });
+    }
     req.session.destroy((err) => {
         if (err) {
             return res.status(500).json({ error: 'Failed to logout' });

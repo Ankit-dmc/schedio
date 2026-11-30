@@ -126,12 +126,16 @@ const store = new MongoDBStore({
 // after 6h even while the sliding cookie is still valid (silent logout that
 // only a re-login fixes). Throttle the rewrite instead: persist when the
 // session payload changed (login/logout writes always go through immediately)
-// and otherwise at most once per SESSION_WRITE_WINDOW_MS. Doc expiry then
-// lags the 6h sliding cookie by at most that window, so active sessions
-// cannot expire early — while idle pollers stop hammering the store every
-// 10s. Per-process map (serverless instances throttle independently);
-// capped with stale-first eviction.
+// and otherwise at most once per SESSION_WRITE_WINDOW_MS — while extending
+// the stored TTL by SESSION_TTL_BUFFER_MS so the document always outlives
+// the sliding cookie (an idle-then-return inside the window would otherwise
+// find a valid cookie with a TTL-deleted doc). Doc expiry therefore always
+// leads the cookie by at least the buffer, while idle pollers stop rewriting
+// on every request. Per-process map (serverless instances throttle
+// independently); capped with stale-first eviction (FIFO within the live set,
+// not LRU — only costs extra writes under extreme churn, never correctness).
 const SESSION_WRITE_WINDOW_MS = 60 * 60 * 1000;
+const SESSION_TTL_BUFFER_MS = 2 * SESSION_WRITE_WINDOW_MS;
 const MAX_TRACKED_SESSIONS = 20000;
 const lastSessionWrite = new Map();
 const originalStoreSet = store.set.bind(store);
@@ -157,7 +161,26 @@ store.set = (sid, sess, callback) => {
   ) {
     return process.nextTick(() => done(null));
   }
-  originalStoreSet(sid, sess, (err) => {
+  // Buffer the stored TTL ahead of the sliding cookie so an idle-then-return
+  // inside the throttle window never finds a valid cookie with an expired
+  // doc. Only the copy given to the store is extended; the live session and
+  // the Set-Cookie header keep the real 6h expiry.
+  let toStore = sess;
+  try {
+    const expires =
+      sess && sess.cookie && sess.cookie.expires
+        ? new Date(sess.cookie.expires).getTime()
+        : NaN;
+    if (!Number.isNaN(expires)) {
+      toStore = {
+        ...sess,
+        cookie: { ...sess.cookie, expires: new Date(expires + SESSION_TTL_BUFFER_MS) },
+      };
+    }
+  } catch (err) {
+    toStore = sess;
+  }
+  originalStoreSet(sid, toStore, (err) => {
     if (!err) {
       if (lastSessionWrite.size >= MAX_TRACKED_SESSIONS) {
         for (const [key, value] of lastSessionWrite) {
@@ -215,6 +238,17 @@ app.use((req, res, next) => {
         }
         return;
       }
+      if (!req.session) {
+        // Store reported disconnected: session state is indeterminate (not
+        // "signed out"). Fail closed so pollers/boot retry instead of the
+        // routes below running sessionless (which would read as logged-out
+        // or throw on req.session.*).
+        console.error("Session store error: store disconnected, no session");
+        if (!res.headersSent) {
+          return res.status(503).json({ error: "Session unavailable, please retry" });
+        }
+        return;
+      }
       next();
     });
   } catch (err) {
@@ -248,7 +282,12 @@ app.use("/en", (req, res) => {
 //checks if session is expired
 app.get("/checksessionexpiry", async (req, res) => {
   try {
-    const loggedInEmail = req.session ? req.session.loggedInemail : undefined;
+    // Indeterminate session state (store unreachable) is a 503, not "0":
+    // 0 means signed-out and makes every client poller log out.
+    if (!req.session) {
+      return res.status(503).json({ error: "Session unavailable, please retry" });
+    }
+    const loggedInEmail = req.session.loggedInemail;
     if (loggedInEmail !== undefined) {
       res.json(1);
     } else {

@@ -47,11 +47,13 @@ export default function App() {
       } else {
         setUserData(null);
       }
+      setLoading(false);
     } catch (error) {
       // Retry transient failures (503 store outage / network) a few times
       // before falling back to signed-out: a single failed boot check must
-      // not strand logged-in users on the landing page. Clean "no session"
-      // responses are 200s and never reach here.
+      // not strand logged-in users on the landing page, and the spinner must
+      // stay up until retries settle (no signed-out flash). Clean "no
+      // session" responses are 200s and never reach here.
       const retryable =
         !error.response || error.response.status === 503;
       if (retryable && attempt < 3) {
@@ -62,7 +64,6 @@ export default function App() {
       }
       console.error("Error checking session:", error);
       setUserData(null);
-    } finally {
       setLoading(false);
     }
   };

@@ -138,10 +138,18 @@ const CollegeMain = ({ checkSession }) => {
     });
   };
 
+  // Tracks whether the profile fetch has settled: until then the header
+  // account slot shows a neutral skeleton instead of logged-out CTAs.
+  // Set only on success: a failed fetch (transient 500, missing doc) must
+  // NOT fall back to signed-out CTAs for a session-guarded route — the
+  // 10s session poller navigates away on true expiry; until then the
+  // skeleton persists rather than lying about signed-out state.
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const handlecollegedetail = async () => {
     try {
       const response = await axios.get(`${BACKEND_URL}/en/getcollegedetails`);
       setCollegedetail(response.data);
+      setProfileLoaded(true);
     } catch (error) {
       console.error("error occurred:", error);
     }
@@ -251,6 +259,7 @@ const CollegeMain = ({ checkSession }) => {
         active={activeKey}
         search={headerSearch}
         actions={headerActions}
+        userLoading={!profileLoaded}
         onProfile={() => {
           toggleDashboard1();
           handlecollegedetail();

@@ -160,10 +160,15 @@ function HRMAIN({ checkSession }) {
     setStudents(response.data);
   };
 
+  // Tracks whether the profile fetch has settled: until then the header
+  // account slot shows a neutral skeleton instead of logged-out CTAs.
+  // Set only on success (see CollegeMain for why failures keep loading).
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const handlehrdetail = async () => {
     try {
       const response = await axios.get(`${BACKEND_URL}/en/gethrdetails`);
       setHrdetails(response.data);
+      setProfileLoaded(true);
     } catch (error) {
       console.error("error occurred:", error);
     }
@@ -357,6 +362,7 @@ function HRMAIN({ checkSession }) {
         nav={nav}
         active={activeKey}
         search={headerSearch}
+        userLoading={!profileLoaded}
         onProfile={() => {
           toggleDashboard1();
           handlehrdetail();

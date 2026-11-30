@@ -109,8 +109,18 @@ const projectlist = async (req, res) => {
 
 const collegeprojdisplay = async (req, res) => {
   try {
-    const college = req.session.loggedInCollege;
-    const receivedData = req.body.receivedData;
+    // College-scoped endpoint: fail closed without a signed-in college
+    // account (same gate as uploadDetails). Without this, an unauthenticated
+    // call queries { College: undefined } and leaks nothing but wastes a read.
+    const collegeMail = req.session ? req.session.loggedInemail : undefined;
+    const college = req.session ? req.session.loggedInCollege : undefined;
+    if (!collegeMail || req.session.typeofuser !== 1 || !college) {
+      return res.status(401).json({ error: "College sign-in required" });
+    }
+    const receivedData = req.body ? req.body.receivedData : undefined;
+    if (!receivedData || typeof receivedData !== "object") {
+      return res.status(400).json({ error: "Missing display options" });
+    }
     const query = { College: college };
     let sortField = "Date";
     let sortOrder = -1;

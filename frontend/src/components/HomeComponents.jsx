@@ -373,8 +373,8 @@ export default function HomeComponents({ checkSession }) {
         </CardContent>
       </Card>
 
-      {/* Sticky filter toolbar */}
-      <Card className="glass sticky top-32 z-30 mb-6 rounded-2xl">
+      {/* Filter toolbar (scrolls away) */}
+      <Card className="glass mb-6 rounded-2xl">
         <CardContent className="flex flex-col gap-3 p-4">
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
             <form
@@ -424,18 +424,23 @@ export default function HomeComponents({ checkSession }) {
               </Badge>
             ))}
           </div>
-          <Tabs value={active} onValueChange={handleNavKey} className="w-full">
-            <TabsList className="flex w-full gap-1 overflow-x-auto">
-              {NAV.map((item) => (
-                <TabsTrigger key={item.key} value={item.key} className="flex-1 gap-1.5 whitespace-nowrap rounded-full text-xs sm:text-sm">
-                  <span className="hidden sm:inline">{item.icon}</span>
-                  {item.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
         </CardContent>
       </Card>
+      {/* Slim sticky tab bar: solid background (no ghosting), narrow strip so
+        scrolled content stays reachable. Flush under the header on desktop;
+        clears the two-row mobile header (nav row) below lg. */}
+      <div className="sticky top-32 z-30 mb-6 lg:top-16">
+        <Tabs value={active} onValueChange={handleNavKey} className="w-full">
+          <TabsList className="flex w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-sm">
+            {NAV.map((item) => (
+              <TabsTrigger key={item.key} value={item.key} className="flex-1 gap-1.5 whitespace-nowrap rounded-full text-xs sm:text-sm">
+                <span className="hidden sm:inline">{item.icon}</span>
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
         </>
       )}
 

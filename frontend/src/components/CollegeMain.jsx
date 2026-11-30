@@ -208,7 +208,7 @@ const CollegeMain = ({ checkSession }) => {
 
   const openUpload = () => window.open(`/ProjectUploadForm`, "_blank");
 
-  const activeKey = display === 3 ? "students" : display === 0 ? "dashboard" : "dashboard";
+  const activeKey = "dashboard";
   const nav = [
     { key: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" />, to: "/clgmain" },
     { key: "upload", label: "Upload", icon: <Upload className="h-4 w-4" />, to: "/ProjectUploadForm" },
@@ -216,11 +216,16 @@ const CollegeMain = ({ checkSession }) => {
 
   // Header nav: Dashboard resets fully to the overview (the Students item was
   // removed — no students-list view exists to target, and a decorative button
-  // is the bug being fixed here). Upload keeps its real route navigation.
+  // is the bug being fixed here). Upload opens the form in a new tab, like
+  // the in-content Upload buttons. A deep-link URL (/clgmain/:projid) is
+  // cleared first so refresh cannot reopen the detail view.
   const handleNavKey = (key) => {
     if (key === "upload") {
-      navigate("/ProjectUploadForm");
+      openUpload();
       return;
+    }
+    if (projid) {
+      navigate("/clgmain");
     }
     setSearchterm("");
     setSugesstions([]);

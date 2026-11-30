@@ -106,6 +106,22 @@ function HRMAIN({ checkSession }) {
     setstack((prev) => [...prev, [1, data]]);
   };
 
+  // Catalog fetch shared by the mount effect and header/inner Explore nav.
+  // Kept separate from fetchData so header navigation never hits the
+  // deep-link branch below (which would re-open the detail view).
+  const fetchCatalog = async () => {
+    try {
+      const queryParams = new URLSearchParams({ ...receivedData, page: currentPage });
+      const response = await axios.get(`${BACKEND_URL}/en/projects?${queryParams}`);
+      setProjects(response.data.list);
+      setTotalPages(response.data.total_pages);
+      setDisplay(response.data.display);
+      setstack((prev) => [...prev, [2, queryParams]]);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+    }
+  };
+
   const openstuinfo = async (data) => {
     setDisplay(4);
     setSendDataToStudent(data);
@@ -120,12 +136,7 @@ function HRMAIN({ checkSession }) {
         else if (response.data === 2) openstuinfo(projid);
         else navigate("/hrmain");
       } else {
-        const queryParams = new URLSearchParams({ ...receivedData, page: currentPage });
-        const response = await axios.get(`${BACKEND_URL}/en/projects?${queryParams}`);
-        setProjects(response.data.list);
-        setTotalPages(response.data.total_pages);
-        setDisplay(response.data.display);
-        setstack((prev) => [...prev, [2, queryParams]]);
+        await fetchCatalog();
       }
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -240,17 +251,24 @@ function HRMAIN({ checkSession }) {
     { key: "explore", label: "Explore", icon: <Compass className="h-4 w-4" />, to: "/hrmain" },
     { key: "bookmarks", label: "Bookmarks", icon: <Bookmark className="h-4 w-4" />, to: "/hrmain" },
   ];
-  const activeKey = display === 3 ? "bookmarks" : display === 4 ? "students" : "explore";
+  const activeKey = display === 3 || display === 4 ? "bookmarks" : "explore";
 
   // Header nav mirrors the in-content tab bar: Explore refreshes the catalog,
-  // Bookmarks loads the shortlist. (The Students item was removed — the
-  // students view only exists as a detail page needing a student id, so a
-  // header button for it would be decorative again.)
+  // Bookmarks loads the shortlist (student search results and bookmarks share
+  // the display-3 list, so detail views keep the Bookmarks highlight). A deep
+  // link URL (/hrmain/:projid) is cleared first so refresh cannot reopen the
+  // detail view; the catalog path bypasses fetchData's deep-link branch for
+  // the same reason. (The Students item was removed — the students view only
+  // exists as a detail page needing a student id, so a header button for it
+  // would be decorative again.)
   const handleNavKey = (key) => {
+    if (projid) {
+      navigate("/hrmain");
+    }
     if (key === "bookmarks") {
       ShowBookmarks();
     } else {
-      fetchData();
+      fetchCatalog();
     }
   };
 

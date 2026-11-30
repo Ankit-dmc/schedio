@@ -5,7 +5,6 @@ import {
   Compass,
   Bookmark,
   BookmarkCheck,
-  Users,
   ArrowLeft,
   ArrowRight,
   LogOut,
@@ -240,9 +239,20 @@ function HRMAIN({ checkSession }) {
   const nav = [
     { key: "explore", label: "Explore", icon: <Compass className="h-4 w-4" />, to: "/hrmain" },
     { key: "bookmarks", label: "Bookmarks", icon: <Bookmark className="h-4 w-4" />, to: "/hrmain" },
-    { key: "students", label: "Students", icon: <Users className="h-4 w-4" />, to: "/hrmain" },
   ];
   const activeKey = display === 3 ? "bookmarks" : display === 4 ? "students" : "explore";
+
+  // Header nav mirrors the in-content tab bar: Explore refreshes the catalog,
+  // Bookmarks loads the shortlist. (The Students item was removed — the
+  // students view only exists as a detail page needing a student id, so a
+  // header button for it would be decorative again.)
+  const handleNavKey = (key) => {
+    if (key === "bookmarks") {
+      ShowBookmarks();
+    } else {
+      fetchData();
+    }
+  };
 
   const headerSearch = (
     <div className="flex w-full min-w-0 items-center gap-2">
@@ -363,6 +373,7 @@ function HRMAIN({ checkSession }) {
         active={activeKey}
         search={headerSearch}
         userLoading={!profileLoaded}
+        onNavigate={handleNavKey}
         onProfile={() => {
           toggleDashboard1();
           handlehrdetail();

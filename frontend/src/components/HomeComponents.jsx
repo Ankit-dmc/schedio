@@ -314,6 +314,7 @@ export default function HomeComponents({ checkSession }) {
       onLogout={deletesession}
       nav={NAV}
       active={active}
+      onNavigate={handleNavKey}
     >
       {display !== 4 && (
         <>

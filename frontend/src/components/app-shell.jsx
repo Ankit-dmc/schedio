@@ -20,8 +20,18 @@ function initialsOf(name = "") {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function AppTopbar({ user, onLogout, nav = [], active, search, actions, onProfile }) {
+export function AppTopbar({ user, onLogout, nav = [], active, search, actions, onProfile, onNavigate }) {
   const navigate = useNavigate();
+  // In-place tab shells (e.g. student home) switch content via onNavigate
+  // instead of re-navigating to the same route; route-based shells (college,
+  // recruiter) omit it and keep navigate(item.to).
+  const go = (item) => {
+    if (onNavigate) {
+      onNavigate(item.key);
+    } else {
+      navigate(item.to);
+    }
+  };
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
@@ -36,7 +46,7 @@ export function AppTopbar({ user, onLogout, nav = [], active, search, actions, o
                 key={item.key}
                 variant={active === item.key ? "secondary" : "ghost"}
                 size="sm"
-                onClick={() => navigate(item.to)}
+                onClick={() => go(item)}
                 className="rounded-full font-medium"
               >
                 {item.icon}
@@ -79,7 +89,7 @@ export function AppTopbar({ user, onLogout, nav = [], active, search, actions, o
                   </DropdownMenuItem>
                 )}
                 {nav.map((item) => (
-                  <DropdownMenuItem key={item.key} onClick={() => navigate(item.to)} className="lg:hidden">
+                  <DropdownMenuItem key={item.key} onClick={() => go(item)} className="lg:hidden">
                     {item.icon}
                     {item.label}
                   </DropdownMenuItem>
@@ -113,7 +123,7 @@ export function AppTopbar({ user, onLogout, nav = [], active, search, actions, o
                 key={item.key}
                 variant={active === item.key ? "secondary" : "ghost"}
                 size="sm"
-                onClick={() => navigate(item.to)}
+                onClick={() => go(item)}
                 className="shrink-0 rounded-full"
               >
                 {item.icon}
@@ -127,10 +137,10 @@ export function AppTopbar({ user, onLogout, nav = [], active, search, actions, o
   );
 }
 
-export function AppShell({ user, onLogout, nav, active, search, actions, onProfile, children, wide = false }) {
+export function AppShell({ user, onLogout, nav, active, search, actions, onProfile, onNavigate, children, wide = false }) {
   return (
     <div className="min-h-screen bg-[radial-gradient(1200px_400px_at_50%_-80px,oklch(0.4889_0.2178_277.04/0.12),transparent),radial-gradient(900px_320px_at_90%_0px,oklch(0.6549_0.1819_275.87/0.1),transparent)] dark:bg-[radial-gradient(1200px_400px_at_50%_-80px,oklch(0.6549_0.1819_275.87/0.14),transparent)]">
-      <AppTopbar user={user} onLogout={onLogout} nav={nav} active={active} search={search} actions={actions} onProfile={onProfile} />
+      <AppTopbar user={user} onLogout={onLogout} nav={nav} active={active} search={search} actions={actions} onProfile={onProfile} onNavigate={onNavigate} />
       <main className={`mx-auto w-full px-4 py-6 sm:px-6 sm:py-8 ${wide ? "max-w-[1400px]" : "max-w-7xl"}`}>
         {children}
       </main>

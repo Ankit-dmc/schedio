@@ -65,6 +65,106 @@ const MAX_ZIP_TOTAL_BYTES = 15 * 1024 * 1024;
 const MAX_TEAM_MEMBERS = 20;
 const MAX_EXTRA_PHOTOS = 10;
 
+// Paid external APIs (Gemini, RapidAPI) are per-user rate limited so a single
+// signed-in account cannot drain the project keys. Counters live in MongoDB
+// because the production deployment is serverless and in-memory state is not
+// shared between instances; the Map below is only a fallback for when the
+// database connection is not ready yet.
+const EXPLAIN_RATE_LIMIT_MAX = 10;
+const EXPLAIN_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const PLAGIARISM_RATE_LIMIT_MAX = 10;
+const PLAGIARISM_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_COLLECTION = 'apiRateLimits';
+const RATE_LIMIT_MEMORY = new Map();
+const MAX_RATE_LIMIT_BUCKETS = 10000;
+let rateLimitIndexPromise = null;
+
+const ensureRateLimitIndex = () => {
+    if (!db) return Promise.resolve();
+    if (!rateLimitIndexPromise) {
+        rateLimitIndexPromise = db
+            .collection(RATE_LIMIT_COLLECTION)
+            .createIndex({ resetAt: 1 }, { expireAfterSeconds: 0 })
+            .catch((error) => {
+                console.error('Failed to create rate limit index:', error.message);
+            });
+    }
+    return rateLimitIndexPromise;
+};
+
+const takeMemoryRateLimit = (key, max, windowMs, now = Date.now()) => {
+    let bucket = RATE_LIMIT_MEMORY.get(key);
+    if (!bucket || now >= bucket.resetAt) {
+        bucket = { count: 0, resetAt: now + windowMs };
+        RATE_LIMIT_MEMORY.set(key, bucket);
+    }
+    bucket.count += 1;
+
+    if (RATE_LIMIT_MEMORY.size > MAX_RATE_LIMIT_BUCKETS) {
+        for (const [bucketKey, value] of RATE_LIMIT_MEMORY) {
+            if (now >= value.resetAt) RATE_LIMIT_MEMORY.delete(bucketKey);
+        }
+        while (RATE_LIMIT_MEMORY.size > MAX_RATE_LIMIT_BUCKETS) {
+            RATE_LIMIT_MEMORY.delete(RATE_LIMIT_MEMORY.keys().next().value);
+        }
+    }
+
+    if (bucket.count > max) {
+        return {
+            allowed: false,
+            retryAfter: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+        };
+    }
+    return { allowed: true };
+};
+
+const takeRateLimit = async (key, max, windowMs) => {
+    const now = Date.now();
+
+    if (db) {
+        try {
+            await ensureRateLimitIndex();
+            const collection = db.collection(RATE_LIMIT_COLLECTION);
+            const active = await collection.findOneAndUpdate(
+                { _id: key, resetAt: { $gt: new Date(now) } },
+                { $inc: { count: 1 } },
+                { returnDocument: 'after' }
+            );
+            if (active) {
+                const resetAt = active.resetAt?.getTime?.() ?? now + windowMs;
+                if (active.count > max) {
+                    return {
+                        allowed: false,
+                        retryAfter: Math.max(1, Math.ceil((resetAt - now) / 1000)),
+                    };
+                }
+                return { allowed: true };
+            }
+
+            // First request in this window (or the previous window expired).
+            await collection.updateOne(
+                { _id: key },
+                { $set: { count: 1, resetAt: new Date(now + windowMs) } },
+                { upsert: true }
+            );
+            return { allowed: true };
+        } catch (error) {
+            console.error('Rate limit store error:', error.message);
+        }
+    }
+
+    return takeMemoryRateLimit(key, max, windowMs, now);
+};
+
+const enforceRateLimit = async (res, key, max, windowMs) => {
+    const result = await takeRateLimit(key, max, windowMs);
+    if (result.allowed) return true;
+
+    res.set('Retry-After', String(result.retryAfter));
+    res.status(429).json({ error: 'Too many requests, please try again later' });
+    return false;
+};
+
 const approxBase64Bytes = (b64) =>
     typeof b64 === 'string' ? Math.floor(b64.length * 3 / 4) : 0;
 
@@ -403,6 +503,18 @@ function getFolderStructure(zipEntries) {
 
 const explainCode = async (req, res) => {
   try {
+    const mail = req.session ? req.session.loggedInemail : undefined;
+    if (!mail) {
+      return res.status(401).json({ error: 'Sign-in required' });
+    }
+    if (!(await enforceRateLimit(
+      res,
+      `explain:${mail}`,
+      EXPLAIN_RATE_LIMIT_MAX,
+      EXPLAIN_RATE_LIMIT_WINDOW_MS
+    ))) {
+      return;
+    }
     if (!req.body || !req.body.data) {
       return res.status(400).json({ error: 'Missing code to explain' });
     }
@@ -439,7 +551,20 @@ const explainCode = async (req, res) => {
 };
 
 const checkPlagarism = async (req, res) => {
-    const textToCheck = req.body.textToCheck;
+    const mail = req.session ? req.session.loggedInemail : undefined;
+    if (!mail) {
+        return res.status(401).json({ error: 'Sign-in required' });
+    }
+    if (!(await enforceRateLimit(
+        res,
+        `plagiarism:${mail}`,
+        PLAGIARISM_RATE_LIMIT_MAX,
+        PLAGIARISM_RATE_LIMIT_WINDOW_MS
+    ))) {
+        return;
+    }
+    const body = req.body || {};
+    const textToCheck = body.textToCheck;
     if (!textToCheck) {
         return res.status(400).json({ error: 'Missing text to check' });
     }
@@ -458,8 +583,8 @@ const checkPlagarism = async (req, res) => {
         data: {
             text: textToCheck,
             language: 'en',
-            includeCitations: req.body.includeCitations || false,
-            scrapeSources: req.body.scrapeSources || false,
+            includeCitations: body.includeCitations || false,
+            scrapeSources: body.scrapeSources || false,
         },
     };
 

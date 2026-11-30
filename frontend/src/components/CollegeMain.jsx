@@ -91,8 +91,18 @@ const CollegeMain = ({ checkSession }) => {
       }
     }
   };
-  useEffect(() => () => {
+  // Cancels any in-flight search and retires its generation: a response that
+  // already resolved (so abort() cannot stop it) still fails the
+  // ref-identity check in runGuardedSearch and is ignored instead of
+  // hijacking the view we are navigating to.
+  const cancelSearch = () => {
     searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+    setSearching(false);
+  };
+  useEffect(() => () => {
+    cancelSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleDashboard1 = () => setIsProfileVisible((prev) => !prev);
@@ -154,36 +164,43 @@ const CollegeMain = ({ checkSession }) => {
 
   const killpage = async () => {
     // Leaving detail drops the deep-link URL (replace, so Back cannot
-    // resurrect the detail view) before restoring the previous view.
+    // resurrect the detail view) before restoring the previous view. The
+    // stack pop happens regardless of outcome: a superseded/cancelled/failed
+    // refetch must not orphan the detail entry (next Back would resurrect
+    // it) nor leave the Back button dead.
     if (projid) {
       navigate("/clgmain", { replace: true });
     }
-    const len = stack.length;
-    if (stack[len - 2][0] === 0) {
-      setDisplay(0);
-      updateReceivedData({ sort_by: stack[len - 2][1], order: stack[len - 2][2] });
-      setSelectedYear(stack[len - 2][3]);
-    } else if (stack[len - 2][0] === 1) {
-      const data = await runGuardedSearch((signal) =>
-        axios.get(`${BACKEND_URL}/en/getsearchbycollege?term=${encodeURIComponent(stack[len - 2][1])}`, { signal })
-      );
-      if (data === null) {
-        return;
+    try {
+      const len = stack.length;
+      if (stack[len - 2][0] === 0) {
+        setDisplay(0);
+        updateReceivedData({ sort_by: stack[len - 2][1], order: stack[len - 2][2] });
+        setSelectedYear(stack[len - 2][3]);
+      } else if (stack[len - 2][0] === 1) {
+        const data = await runGuardedSearch((signal) =>
+          axios.get(`${BACKEND_URL}/en/getsearchbycollege?term=${encodeURIComponent(stack[len - 2][1])}`, { signal })
+        );
+        if (data !== null) {
+          setSugesstions(data);
+          setDisplay(1);
+        }
+      } else if (stack[len - 2][0] === 2) {
+        setDisplay(2);
+        setSendDataToStudent(stack[len - 2][1]);
+      } else if (stack[len - 2][0] === 3) {
+        setDisplay(3);
+        setSendDataToStudent(stack[len - 2][1]);
       }
-      setSugesstions(data);
-      setDisplay(1);
-    } else if (stack[len - 2][0] === 2) {
-      setDisplay(2);
-      setSendDataToStudent(stack[len - 2][1]);
-    } else if (stack[len - 2][0] === 3) {
-      setDisplay(3);
-      setSendDataToStudent(stack[len - 2][1]);
+    } catch (error) {
+      console.error("Error going back:", error);
+    } finally {
+      setstack((prev) => {
+        const next = [...prev];
+        next.pop();
+        return next;
+      });
     }
-    setstack((prev) => {
-      const next = [...prev];
-      next.pop();
-      return next;
-    });
   };
 
   // Tracks whether the profile fetch has settled: until then the header
@@ -276,8 +293,9 @@ const CollegeMain = ({ checkSession }) => {
     if (projid) {
       navigate("/clgmain", { replace: true });
     }
-    // A pending search must not land after the reset.
-    searchAbortRef.current?.abort();
+    // A pending search must not land after the reset (cancel, not just
+    // abort: an already-resolved response must also fail the generation check).
+    cancelSearch();
     setSearchterm("");
     setSugesstions([]);
     setSendDataToStudent(null);
@@ -306,7 +324,7 @@ const CollegeMain = ({ checkSession }) => {
           className="rounded-full bg-muted/60 pl-9"
         />
       </div>
-      <Button variant="secondary" size="sm" onClick={submitSearch} className="shrink-0 rounded-full">
+      <Button variant="secondary" size="sm" onClick={submitSearch} aria-busy={searching} className="shrink-0 rounded-full">
         {searching ? <Spinner className="h-4 w-4" /> : "Search"}
       </Button>
     </div>

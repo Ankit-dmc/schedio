@@ -79,10 +79,19 @@ function HRMAIN({ checkSession }) {
   }, []);
 
   const handleDomainClick = async (data) => {
-    const response = await axios.get(`${BACKEND_URL}/en/getdomainbyclick?term=${encodeURIComponent(data)}`);
-    setProjects(response.data);
-    setDisplay(6);
-    setstack((prev) => [...prev, [6, data]]);
+    try {
+      const result = await runGuardedSearch((signal) =>
+        axios.get(`${BACKEND_URL}/en/getdomainbyclick?term=${encodeURIComponent(data)}`, { signal })
+      );
+      if (result === null) {
+        return;
+      }
+      setProjects(result);
+      setDisplay(6);
+      setstack((prev) => [...prev, [6, data]]);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+    }
   };
 
   // In-flight search request: starting a new search aborts the previous one
@@ -117,8 +126,19 @@ function HRMAIN({ checkSession }) {
     }
   };
   useEffect(() => () => {
-    searchAbortRef.current?.abort();
+    cancelSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Cancels any in-flight guarded request and retires its generation: a
+  // response that already resolved (so abort() cannot stop it) still fails
+  // the ref-identity check in runGuardedSearch and is ignored instead of
+  // overwriting the view we are navigating to.
+  const cancelSearch = () => {
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+    setSearching(false);
+  };
 
   const handlestusearch = async (data) => {
     try {
@@ -155,10 +175,15 @@ function HRMAIN({ checkSession }) {
   const fetchCatalog = async () => {
     try {
       const queryParams = new URLSearchParams({ ...receivedData, page: currentPage });
-      const response = await axios.get(`${BACKEND_URL}/en/projects?${queryParams}`);
-      setProjects(response.data.list);
-      setTotalPages(response.data.total_pages);
-      setDisplay(response.data.display);
+      const data = await runGuardedSearch((signal) =>
+        axios.get(`${BACKEND_URL}/en/projects?${queryParams}`, { signal })
+      );
+      if (data === null) {
+        return;
+      }
+      setProjects(data.list);
+      setTotalPages(data.total_pages);
+      setDisplay(data.display);
       setstack((prev) => [...prev, [2, queryParams]]);
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -223,10 +248,19 @@ function HRMAIN({ checkSession }) {
   };
 
   const ShowBookmarks = async () => {
-    const response = await axios.get(`${BACKEND_URL}/en/getbookmarks`);
-    setDisplay(3);
-    setstack((prev) => [...prev, [3, 1, "bookmark"]]);
-    setStudents(response.data);
+    try {
+      const data = await runGuardedSearch((signal) =>
+        axios.get(`${BACKEND_URL}/en/getbookmarks`, { signal })
+      );
+      if (data === null) {
+        return;
+      }
+      setDisplay(3);
+      setstack((prev) => [...prev, [3, 1, "bookmark"]]);
+      setStudents(data);
+    } catch (error) {
+      console.error("Error fetching bookmarks:", error);
+    }
   };
 
   // Tracks whether the profile fetch has settled: until then the header
@@ -324,8 +358,9 @@ function HRMAIN({ checkSession }) {
     if (projid) {
       navigate("/hrmain", { replace: true });
     }
-    // A pending search must not land after the navigation.
-    searchAbortRef.current?.abort();
+    // A pending request must not land after the navigation (cancel, not just
+    // abort: an already-resolved response must also fail the generation check).
+    cancelSearch();
     if (key === "bookmarks") {
       ShowBookmarks();
     } else {
@@ -357,7 +392,7 @@ function HRMAIN({ checkSession }) {
           className="rounded-full bg-muted/60 pl-9"
         />
       </div>
-      <Button variant="secondary" size="sm" onClick={submitSearch} className="shrink-0 rounded-full">
+      <Button variant="secondary" size="sm" onClick={submitSearch} aria-busy={searching} className="shrink-0 rounded-full">
         {searching ? <Spinner className="h-4 w-4" /> : <Search className="h-4 w-4" />}
         <span className="hidden sm:inline">{searching ? "Searching…" : "Search"}</span>
       </Button>
@@ -517,8 +552,8 @@ function HRMAIN({ checkSession }) {
                       className="border-white/25 bg-white/15 pl-9 text-white placeholder:text-indigo-100/70 focus-visible:ring-white/50"
                     />
                   </div>
-                  <Button onClick={submitSearch} className="rounded-full bg-white text-indigo-700 shadow-lg hover:bg-white/90">
-                    <Search className="h-4 w-4" /> Search
+                  <Button onClick={submitSearch} aria-busy={searching} className="rounded-full bg-white text-indigo-700 shadow-lg hover:bg-white/90">
+                    {searching ? <Spinner className="h-4 w-4" /> : <Search className="h-4 w-4" />} {searching ? "Searching…" : "Search"}
                   </Button>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">

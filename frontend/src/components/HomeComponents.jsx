@@ -68,8 +68,10 @@ export default function HomeComponents({ checkSession }) {
   const [optionclick, setOptionclick] = useState(0);
   const [pill, setPill] = useState("All");
   const [sortBy, setSortBy] = useState("recent");
-  // Tracks whether the profile fetch has settled: until then the header
+  // Tracks whether the profile fetch has succeeded: until then the header
   // account slot shows a neutral skeleton instead of logged-out CTAs.
+  // Set only on success (see CollegeMain): failures keep the skeleton rather
+  // than flashing signed-out CTAs on a session-guarded route.
   const [profileLoaded, setProfileLoaded] = useState(false);
   // True once the project list has settled (success or failure). The hero
   // badges render skeletons until then instead of flashing wrong zeros.
@@ -257,10 +259,9 @@ export default function HomeComponents({ checkSession }) {
       );
       const data = response.data;
       setStudentdetail(data);
+      setProfileLoaded(true);
     } catch (error) {
       console.error("error occurred:", error);
-    } finally {
-      setProfileLoaded(true);
     }
   };
   const handlegetproject = async () => {

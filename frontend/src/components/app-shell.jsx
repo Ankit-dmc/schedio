@@ -60,9 +60,10 @@ export function AppTopbar({ user, onLogout, nav = [], active, search, actions, o
           {actions}
           <ThemeToggle />
           {userLoading ? (
-            <div className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2" aria-hidden="true">
-              <Skeleton className="h-8 w-8 rounded-full" />
-              <Skeleton className="hidden h-4 w-24 md:block" />
+            <div className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2" role="status">
+              <Skeleton className="h-8 w-8 rounded-full" aria-hidden="true" />
+              <Skeleton className="hidden h-4 w-24 md:block" aria-hidden="true" />
+              <span className="sr-only">Loading account…</span>
             </div>
           ) : user ? (
             <DropdownMenu>

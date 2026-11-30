@@ -168,6 +168,16 @@ export default function HomeComponents({ checkSession }) {
     try {
       if (display === prevdisplay) {
         setDisplay(optionclick);
+      } else if (prevdisplay === 6 && display === 3) {
+        // Returning to the liked list from search results: the shared
+        // suggestions array still holds the search results, so refetch
+        // instead of rendering them under the "Liked projects" heading.
+        // (Back from project detail needs no refetch — opening detail never
+        // touches suggestions, so the liked list is still intact there.)
+        setDisplay(6);
+        setSugesstions([]);
+        setLikedError(false);
+        handlelikeClick();
       } else {
         setDisplay(prevdisplay);
       }

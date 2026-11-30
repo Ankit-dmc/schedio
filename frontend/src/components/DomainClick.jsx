@@ -11,7 +11,7 @@ export default function DomainClick({ suggestions, handlebackClick, handleclick,
   const liked = mode === "liked";
   const eyebrow = liked ? "Liked" : "Search";
   const title = liked ? "Liked projects" : "Search results";
-  const countWord = liked ? "liked" : "result";
+  const countWord = liked ? (list.length === 1 ? "like" : "likes") : (list.length === 1 ? "result" : "results");
   return (
     <div className="space-y-4">
       <PageHeader
@@ -22,7 +22,7 @@ export default function DomainClick({ suggestions, handlebackClick, handleclick,
           <>
             {list.length > 0 && (
               <Badge variant="secondary" className="rounded-full">
-                {list.length} {countWord}{list.length === 1 ? "" : "s"}
+                {list.length} {countWord}
               </Badge>
             )}
             <Button variant="outline" size="sm" onClick={handlebackClick} className="rounded-full">

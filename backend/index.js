@@ -10,6 +10,9 @@ var MongoDBStore = require("connect-mongodb-session")(session);
 const port = process.env.BACKEND_PORT || 3001;
 
 const { SESSION_KEY, url, FRONTEND_URL } = require("./settings/env.js");
+const helmet = require("helmet");
+
+app.disable("x-powered-by"); // helmet hides it too; explicit per #129
 
 // Allowed browser origins (comma-separated FRONTEND_URL supports the split
 // topology: e.g. "https://app.example.com,https://preview-*.vercel.app").
@@ -29,6 +32,47 @@ app.use(
       return callback(rejection);
     },
     credentials: true,
+  }),
+);
+// Defense-in-depth headers (#129). Applied before static + routes so the SPA
+// shell and API responses carry them alike. The directives below mirror what
+// the frontend actually loads: external IIFE bundles (script-src 'self', no
+// inline scripts — the theme init lives in /theme-init.js), Google Fonts,
+// same-origin media/avatars, same-origin API calls.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        // No inline scripts: React attaches listeners via addEventListener,
+        // which CSP does not restrict.
+        scriptSrc: ["'self'"],
+        // 'unsafe-inline' for styles: Tailwind/Radix inject <style> tags at
+        // runtime; style injection cannot execute script.
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        // Project media, avatars and fallbacks are same-origin; blob:/data:
+        // cover object URLs and inline placeholders.
+        imgSrc: ["'self'", "data:", "blob:"],
+        mediaSrc: ["'self'", "blob:"],
+        // The SPA document is served by this same backend (single-container
+        // and Vercel topologies), so the API is same-origin. A split
+        // deployment with a cross-origin BACKEND_URL must extend this list.
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        // The session cookie is SameSite=None, so it IS sent in cross-site
+        // iframes: forbid framing except same-origin (X-Frame-Options:
+        // SAMEORIGIN is set by helmet's frameguard alongside this).
+        frameAncestors: ["'self'"],
+      },
+    },
+    // No cross-origin isolation needs: COEP/CORP defaults would break Google
+    // Fonts and same-origin media in split topologies.
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: false,
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   }),
 );
 if (process.env.NODE_ENV === "production") {

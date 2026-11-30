@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Home, FolderKanban, Compass, Heart, Info, Search, Sparkles, Upload, ArrowRight, ArrowDownWideNarrow } from "lucide-react";
+import { Home, FolderKanban, Compass, Heart, Info, Search, Sparkles, Upload, ArrowRight, ArrowDownWideNarrow, AlertTriangle } from "lucide-react";
 import HomePage from "./HomePage.jsx";
 import StudentProfile from "./StudentProfile.jsx";
 import ProjectDisplay from "./ProjectDisplay.jsx";
@@ -100,6 +100,8 @@ export default function HomeComponents({ checkSession }) {
     if (display === 4 || sendDataToStudent) {
       setSendDataToStudent(null);
     }
+    // A new explicit navigation supersedes any link error.
+    setLinkError(false);
     if (key === "my-project") {
       handleOptionClick(1);
       handlestudentdetail();
@@ -214,19 +216,31 @@ export default function HomeComponents({ checkSession }) {
     setSendDataToStudent(data);
   };
 
+  // Transient deep-link validation failure (network/5xx). Unlike an invalid
+  // id, this is *unknown* — not "not found" — so the URL is kept for retry
+  // and an error banner with retry is shown instead of navigating away.
+  const [linkError, setLinkError] = useState(false);
   const handleprojectprofile = async () => {
     try {
       if (projid) {
+        setLinkError(false);
         const response = await axios.get(
           `${BACKEND_URL}/en/validateurl?projid=${projid}`
         );
         if (response.data === 1) {
           setDisplay(4);
           setSendDataToStudent(projid);
+          setLinkError(false);
+        } else {
+          navigate("/main", { replace: true });
+          setLinkError(false);
         }
       }
     } catch (error) {
       console.error("Error fetching data:", error);
+      if (projid) {
+        setLinkError(true);
+      }
     }
   };
 
@@ -318,6 +332,7 @@ export default function HomeComponents({ checkSession }) {
     if (!projid) {
       setDisplay(prevdisplay);
       setSendDataToStudent(null);
+      setLinkError(false);
     } else if (projid) {
       handleprojectprofile(projid);
     }
@@ -392,6 +407,22 @@ export default function HomeComponents({ checkSession }) {
       onNavigate={handleNavKey}
       userLoading={!profileLoaded}
     >
+      {linkError && projid && (
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm sm:flex-row sm:items-center" role="alert">
+          <p className="flex min-w-0 flex-1 items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+            <span className="truncate">Couldn&apos;t open this link. Check your connection and try again.</span>
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <Button size="sm" onClick={() => { setLinkError(false); handleprojectprofile(); }} className="rounded-full">
+              Try again
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("/main", { replace: true })} className="rounded-full">
+              Go home
+            </Button>
+          </div>
+        </div>
+      )}
       {display !== 4 && (
         <>
       {/* Welcome banner */}

@@ -1,5 +1,5 @@
 import React from "react";
-import { Heart, MessageSquare, Share2, ArrowUpRight } from "lucide-react";
+import { Heart, MessageSquare, Share2, Check, AlertTriangle, ArrowUpRight } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -33,6 +33,57 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
   const date = info.Date ? new Date(info.Date).toLocaleDateString() : "";
   const [coverFailed, setCoverFailed] = React.useState(false);
   const showCover = cover && !coverFailed;
+  // Share-button feedback: idle | copied | failed. No toast system exists in
+  // this repo, so the button itself flips to a transient confirmation.
+  const [shareState, setShareState] = React.useState("idle");
+  const shareTimer = React.useRef(null);
+  React.useEffect(() => () => {
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+  }, []);
+  const flashShareState = (state) => {
+    setShareState(state);
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+    shareTimer.current = setTimeout(() => setShareState("idle"), 2000);
+  };
+  const copyLegacy = (text) => {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.setAttribute("readonly", "");
+    textArea.style.position = "fixed";
+    textArea.style.opacity = "0";
+    document.body.appendChild(textArea);
+    textArea.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textArea);
+    if (!ok) throw new Error("legacy copy failed");
+  };
+  const handleShare = async (e) => {
+    e.stopPropagation();
+    const id = info._id;
+    if (!id) {
+      flashShareState("failed");
+      return;
+    }
+    const url = `${window.location.origin}/main/${id}`;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        copyLegacy(url);
+      }
+      flashShareState("copied");
+    } catch (error) {
+      // Async clipboard unavailable/denied (e.g. insecure context,
+      // permissions): fall back to the legacy execCommand path once.
+      try {
+        copyLegacy(url);
+        flashShareState("copied");
+      } catch (fallbackError) {
+        console.error("Copy failed:", fallbackError);
+        flashShareState("failed");
+      }
+    }
+  };
 
   return (
     <Card className="card-lift group flex h-full flex-col overflow-hidden rounded-2xl">
@@ -117,19 +168,27 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
           <Button
             variant="ghost"
             size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              const id = info._id;
-              if (id && navigator.clipboard) {
-                navigator.clipboard
-                  .writeText(`${window.location.origin}/main/${id}`)
-                  .catch(() => {});
-              }
-            }}
-            aria-label="Share project"
+            onClick={handleShare}
+            aria-label={shareState === "copied" ? "Link copied" : shareState === "failed" ? "Copy failed" : "Share project"}
+            aria-live="polite"
+            className="whitespace-nowrap"
           >
-            <Share2 className="h-4 w-4" />
-            <span className="sr-only">Share</span>
+            {shareState === "copied" ? (
+              <>
+                <Check className="h-4 w-4 text-green-600 dark:text-green-400" />
+                <span className="text-xs">Copied</span>
+              </>
+            ) : shareState === "failed" ? (
+              <>
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                <span className="text-xs">Failed</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="h-4 w-4" />
+                <span className="sr-only">Share</span>
+              </>
+            )}
           </Button>
           {onOpen && (
             <Button variant="outline" size="sm" onClick={() => onOpen(info)}>

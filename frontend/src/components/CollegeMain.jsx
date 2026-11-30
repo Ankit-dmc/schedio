@@ -138,12 +138,17 @@ const CollegeMain = ({ checkSession }) => {
     });
   };
 
+  // Tracks whether the profile fetch has settled: until then the header
+  // account slot shows a neutral skeleton instead of logged-out CTAs.
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const handlecollegedetail = async () => {
     try {
       const response = await axios.get(`${BACKEND_URL}/en/getcollegedetails`);
       setCollegedetail(response.data);
     } catch (error) {
       console.error("error occurred:", error);
+    } finally {
+      setProfileLoaded(true);
     }
   };
 
@@ -251,6 +256,7 @@ const CollegeMain = ({ checkSession }) => {
         active={activeKey}
         search={headerSearch}
         actions={headerActions}
+        userLoading={!profileLoaded}
         onProfile={() => {
           toggleDashboard1();
           handlecollegedetail();

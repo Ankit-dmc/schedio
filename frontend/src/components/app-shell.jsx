@@ -4,6 +4,7 @@ import { Brand } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
+import { Skeleton } from "./ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +21,7 @@ function initialsOf(name = "") {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function AppTopbar({ user, onLogout, nav = [], active, search, actions, onProfile, onNavigate }) {
+export function AppTopbar({ user, onLogout, nav = [], active, search, actions, onProfile, onNavigate, userLoading = false }) {
   const navigate = useNavigate();
   // In-place tab shells (e.g. student home) switch content via onNavigate
   // instead of re-navigating to the same route; route-based shells (college,
@@ -58,7 +59,12 @@ export function AppTopbar({ user, onLogout, nav = [], active, search, actions, o
         <div className="ml-auto flex items-center gap-1.5">
           {actions}
           <ThemeToggle />
-          {user ? (
+          {userLoading ? (
+            <div className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2" aria-hidden="true">
+              <Skeleton className="h-8 w-8 rounded-full" />
+              <Skeleton className="hidden h-4 w-24 md:block" />
+            </div>
+          ) : user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2">
@@ -137,10 +143,10 @@ export function AppTopbar({ user, onLogout, nav = [], active, search, actions, o
   );
 }
 
-export function AppShell({ user, onLogout, nav, active, search, actions, onProfile, onNavigate, children, wide = false }) {
+export function AppShell({ user, onLogout, nav, active, search, actions, onProfile, onNavigate, userLoading = false, children, wide = false }) {
   return (
     <div className="min-h-screen bg-[radial-gradient(1200px_400px_at_50%_-80px,oklch(0.4889_0.2178_277.04/0.12),transparent),radial-gradient(900px_320px_at_90%_0px,oklch(0.6549_0.1819_275.87/0.1),transparent)] dark:bg-[radial-gradient(1200px_400px_at_50%_-80px,oklch(0.6549_0.1819_275.87/0.14),transparent)]">
-      <AppTopbar user={user} onLogout={onLogout} nav={nav} active={active} search={search} actions={actions} onProfile={onProfile} onNavigate={onNavigate} />
+      <AppTopbar user={user} onLogout={onLogout} nav={nav} active={active} search={search} actions={actions} onProfile={onProfile} onNavigate={onNavigate} userLoading={userLoading} />
       <main className={`mx-auto w-full px-4 py-6 sm:px-6 sm:py-8 ${wide ? "max-w-[1400px]" : "max-w-7xl"}`}>
         {children}
       </main>

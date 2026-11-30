@@ -68,6 +68,9 @@ export default function HomeComponents({ checkSession }) {
   const [optionclick, setOptionclick] = useState(0);
   const [pill, setPill] = useState("All");
   const [sortBy, setSortBy] = useState("recent");
+  // Tracks whether the profile fetch has settled: until then the header
+  // account slot shows a neutral skeleton instead of logged-out CTAs.
+  const [profileLoaded, setProfileLoaded] = useState(false);
   // True once the project list has settled (success or failure). The hero
   // badges render skeletons until then instead of flashing wrong zeros.
   const [projectsLoaded, setProjectsLoaded] = useState(false);
@@ -256,6 +259,8 @@ export default function HomeComponents({ checkSession }) {
       setStudentdetail(data);
     } catch (error) {
       console.error("error occurred:", error);
+    } finally {
+      setProfileLoaded(true);
     }
   };
   const handlegetproject = async () => {
@@ -384,6 +389,7 @@ export default function HomeComponents({ checkSession }) {
       nav={NAV}
       active={active}
       onNavigate={handleNavKey}
+      userLoading={!profileLoaded}
     >
       {display !== 4 && (
         <>

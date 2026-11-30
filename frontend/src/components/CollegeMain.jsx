@@ -3,7 +3,6 @@ import axios from "axios";
 import {
   LayoutDashboard,
   Upload,
-  Users,
   LogOut,
   GraduationCap,
   FolderKanban,
@@ -113,6 +112,11 @@ const CollegeMain = ({ checkSession }) => {
   const FilterData = useCallback((data) => updateReceivedData(data), []);
 
   const killpage = async () => {
+    // Leaving detail drops the deep-link URL (replace, so Back cannot
+    // resurrect the detail view) before restoring the previous view.
+    if (projid) {
+      navigate("/clgmain", { replace: true });
+    }
     const len = stack.length;
     if (stack[len - 2][0] === 0) {
       setDisplay(0);
@@ -209,12 +213,31 @@ const CollegeMain = ({ checkSession }) => {
 
   const openUpload = () => window.open(`/ProjectUploadForm`, "_blank");
 
-  const activeKey = display === 3 ? "students" : display === 0 ? "dashboard" : "dashboard";
+  const activeKey = "dashboard";
   const nav = [
     { key: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" />, to: "/clgmain" },
-    { key: "students", label: "Students", icon: <Users className="h-4 w-4" />, to: "/clgmain" },
     { key: "upload", label: "Upload", icon: <Upload className="h-4 w-4" />, to: "/ProjectUploadForm" },
   ];
+
+  // Header nav: Dashboard resets fully to the overview (the Students item was
+  // removed — no students-list view exists to target, and a decorative button
+  // is the bug being fixed here). Upload opens the form in a new tab, like
+  // the in-content Upload buttons. A deep-link URL (/clgmain/:projid) is
+  // cleared first so refresh cannot reopen the detail view.
+  const handleNavKey = (key) => {
+    if (key === "upload") {
+      openUpload();
+      return;
+    }
+    if (projid) {
+      navigate("/clgmain", { replace: true });
+    }
+    setSearchterm("");
+    setSugesstions([]);
+    setSendDataToStudent(null);
+    setstack([[0, receivedData.sort_by, receivedData.order, selectedYear]]);
+    setDisplay(0);
+  };
 
   const collegeName = collegedetail?.college_name || "College dashboard";
 
@@ -260,6 +283,7 @@ const CollegeMain = ({ checkSession }) => {
         search={headerSearch}
         actions={headerActions}
         userLoading={!profileLoaded}
+        onNavigate={handleNavKey}
         onProfile={() => {
           toggleDashboard1();
           handlecollegedetail();

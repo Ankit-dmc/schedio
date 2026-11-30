@@ -2,6 +2,7 @@ import React, { useEffect, useState, Suspense, lazy } from "react";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import axios from "axios";
 import { PageLoader } from "./components/ui/spinner";
+import { ErrorBoundary } from "./components/error-boundary";
 import { BACKEND_URL } from "./lib/backend";
 
 const SignUp = lazy(() => import("./components/SignUp"));
@@ -58,7 +59,8 @@ export default function App() {
     return <PageLoader label="Loading..." />;
   }
   return (
-    <BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
       <Suspense fallback={<PageLoader label="Loading page..." />}>
       <Routes>
         <Route
@@ -247,6 +249,7 @@ export default function App() {
         />
       </Routes>
       </Suspense>
-    </BrowserRouter>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

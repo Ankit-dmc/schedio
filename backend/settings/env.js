@@ -11,7 +11,10 @@ mongoose.connect(url).catch((err) => {
 const loginSchema = new mongoose.Schema({
     student_name : String,
     email_address : String,
-    password : String,
+    // Password hashes are select:false by default: opt in explicitly at the
+    // two places that legitimately need the hash (sign-in compare below,
+    // signup_college already-registered check).
+    password: { type: String, select: false },
     field_name:String, //field name is employement status
     college_name:String,
     photo:ObjectId,
@@ -25,13 +28,15 @@ const collegeSchema = new mongoose.Schema({
     college_name: String,
     email_address: String,
     type:String,
-    password:String,
+    // Never returned to clients by default (see loginSchema).
+    password: { type: String, select: false },
   },{ versionKey: false });
 const hrSchema = new mongoose.Schema({
     hr_name : String,
     photo : ObjectId,
     email_address : String,
-    password : String,
+    // Never returned to clients by default (see loginSchema).
+    password: { type: String, select: false },
     company_name:String,
     bookmarks:[ObjectId]
 },{ versionKey: false });

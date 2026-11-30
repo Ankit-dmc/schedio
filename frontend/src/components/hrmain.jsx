@@ -35,6 +35,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { PageHeader } from "./brand";
 import { BACKEND_URL } from "../lib/backend";
+import { Spinner } from "./ui/spinner";
 import { cn } from "../lib/utils";
 
 const POPULAR_SEARCHES = [
@@ -84,15 +85,55 @@ function HRMAIN({ checkSession }) {
     setstack((prev) => [...prev, [6, data]]);
   };
 
+  // In-flight search request: starting a new search aborts the previous one
+  // so a slower earlier response can never overwrite the current query's
+  // results (out-of-order resolution). `searching` drives the header spinner.
+  const searchAbortRef = useRef(null);
+  const [searching, setSearching] = useState(false);
+  const runGuardedSearch = async (request) => {
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+    setSearching(true);
+    try {
+      const response = await request(controller.signal);
+      // Superseded (a newer search started while this one was in flight).
+      if (searchAbortRef.current !== controller) {
+        return null;
+      }
+      return response.data;
+    } catch (error) {
+      if (error && (error.code === "ERR_CANCELED" || error.name === "CanceledError")) {
+        return null;
+      }
+      throw error;
+    } finally {
+      if (searchAbortRef.current === controller) {
+        searchAbortRef.current = null;
+        setSearching(false);
+      }
+    }
+  };
+  useEffect(() => () => {
+    searchAbortRef.current?.abort();
+  }, []);
+
   const handlestusearch = async (data) => {
     try {
       const queryString = `?type=${encodeURIComponent("Student Search")}&search=${encodeURIComponent(data)}`;
-      const response = await axios.get(`${BACKEND_URL}/en/hrmainsearch${queryString}`);
+      const result = await runGuardedSearch((signal) =>
+        axios.get(`${BACKEND_URL}/en/hrmainsearch${queryString}`, { signal })
+      );
+      if (result === null) {
+        return;
+      }
       // Own display value (7): sharing 3 with bookmarks highlighted student
       // search results as "Bookmarks".
       setDisplay(7);
       setstack((prev) => [...prev, [7, data]]);
-      setStudents(response.data);
+      setStudents(result);
     } catch (error) {
       console.error("Error fetching data:", error);
     }
@@ -153,10 +194,15 @@ function HRMAIN({ checkSession }) {
 
   const handlesearch = async (inputData) => {
     try {
-      const response = await axios.get(`${BACKEND_URL}/en/getsearchbyclick?term=${encodeURIComponent(inputData)}`);
+      const result = await runGuardedSearch((signal) =>
+        axios.get(`${BACKEND_URL}/en/getsearchbyclick?term=${encodeURIComponent(inputData)}`, { signal })
+      );
+      if (result === null) {
+        return;
+      }
       setDisplay(6);
       setstack((prev) => [...prev, [6, inputData]]);
-      setProjects(response.data);
+      setProjects(result);
     } catch (error) {
       console.error("Error fetching suggestions:", error);
     }
@@ -278,6 +324,8 @@ function HRMAIN({ checkSession }) {
     if (projid) {
       navigate("/hrmain", { replace: true });
     }
+    // A pending search must not land after the navigation.
+    searchAbortRef.current?.abort();
     if (key === "bookmarks") {
       ShowBookmarks();
     } else {
@@ -310,8 +358,8 @@ function HRMAIN({ checkSession }) {
         />
       </div>
       <Button variant="secondary" size="sm" onClick={submitSearch} className="shrink-0 rounded-full">
-        <Search className="h-4 w-4" />
-        <span className="hidden sm:inline">Search</span>
+        {searching ? <Spinner className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+        <span className="hidden sm:inline">{searching ? "Searching…" : "Search"}</span>
       </Button>
     </div>
   );

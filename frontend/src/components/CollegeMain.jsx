@@ -23,6 +23,7 @@ import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Input } from "./ui/input";
 import { BACKEND_URL } from "../lib/backend";
+import { Spinner } from "./ui/spinner";
 
 const CollegeMain = ({ checkSession }) => {
   const { projid } = useParams();
@@ -59,16 +60,56 @@ const CollegeMain = ({ checkSession }) => {
   const [selectedYear, setSelectedYear] = useState("2024");
   const [yearCount, setYearCount] = useState(null);
   const [searchterm, setSearchterm] = useState("");
+  // In-flight search request: starting a new search aborts the previous one
+  // so a slower earlier response can never overwrite the current query's
+  // results (out-of-order resolution). `searching` drives the header spinner.
+  const searchAbortRef = useRef(null);
+  const [searching, setSearching] = useState(false);
+  const runGuardedSearch = async (request) => {
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+    setSearching(true);
+    try {
+      const response = await request(controller.signal);
+      // Superseded (a newer search started while this one was in flight).
+      if (searchAbortRef.current !== controller) {
+        return null;
+      }
+      return response.data;
+    } catch (error) {
+      if (error && (error.code === "ERR_CANCELED" || error.name === "CanceledError")) {
+        return null;
+      }
+      throw error;
+    } finally {
+      if (searchAbortRef.current === controller) {
+        searchAbortRef.current = null;
+        setSearching(false);
+      }
+    }
+  };
+  useEffect(() => () => {
+    searchAbortRef.current?.abort();
+  }, []);
 
   const toggleDashboard1 = () => setIsProfileVisible((prev) => !prev);
 
   const handlesearch = async (inputData) => {
     try {
       if (inputData !== "") {
-        const response = await axios.get(
-          `${BACKEND_URL}/en/getsearchbycollege?term=${encodeURIComponent(inputData)}`
+        const data = await runGuardedSearch((signal) =>
+          axios.get(
+            `${BACKEND_URL}/en/getsearchbycollege?term=${encodeURIComponent(inputData)}`,
+            { signal }
+          )
         );
-        setSugesstions(response.data);
+        if (data === null) {
+          return;
+        }
+        setSugesstions(data);
         setDisplay(1);
         setstack((prev) => [...prev, [1, inputData]]);
       }
@@ -123,10 +164,13 @@ const CollegeMain = ({ checkSession }) => {
       updateReceivedData({ sort_by: stack[len - 2][1], order: stack[len - 2][2] });
       setSelectedYear(stack[len - 2][3]);
     } else if (stack[len - 2][0] === 1) {
-      const response = await axios.get(
-        `${BACKEND_URL}/en/getsearchbycollege?term=${encodeURIComponent(stack[len - 2][1])}`
+      const data = await runGuardedSearch((signal) =>
+        axios.get(`${BACKEND_URL}/en/getsearchbycollege?term=${encodeURIComponent(stack[len - 2][1])}`, { signal })
       );
-      setSugesstions(response.data);
+      if (data === null) {
+        return;
+      }
+      setSugesstions(data);
       setDisplay(1);
     } else if (stack[len - 2][0] === 2) {
       setDisplay(2);
@@ -232,6 +276,8 @@ const CollegeMain = ({ checkSession }) => {
     if (projid) {
       navigate("/clgmain", { replace: true });
     }
+    // A pending search must not land after the reset.
+    searchAbortRef.current?.abort();
     setSearchterm("");
     setSugesstions([]);
     setSendDataToStudent(null);
@@ -261,7 +307,7 @@ const CollegeMain = ({ checkSession }) => {
         />
       </div>
       <Button variant="secondary" size="sm" onClick={submitSearch} className="shrink-0 rounded-full">
-        Search
+        {searching ? <Spinner className="h-4 w-4" /> : "Search"}
       </Button>
     </div>
   );

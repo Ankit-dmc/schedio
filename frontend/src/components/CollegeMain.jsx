@@ -112,6 +112,11 @@ const CollegeMain = ({ checkSession }) => {
   const FilterData = useCallback((data) => updateReceivedData(data), []);
 
   const killpage = async () => {
+    // Leaving detail drops the deep-link URL (replace, so Back cannot
+    // resurrect the detail view) before restoring the previous view.
+    if (projid) {
+      navigate("/clgmain", { replace: true });
+    }
     const len = stack.length;
     if (stack[len - 2][0] === 0) {
       setDisplay(0);
@@ -225,7 +230,7 @@ const CollegeMain = ({ checkSession }) => {
       return;
     }
     if (projid) {
-      navigate("/clgmain");
+      navigate("/clgmain", { replace: true });
     }
     setSearchterm("");
     setSugesstions([]);

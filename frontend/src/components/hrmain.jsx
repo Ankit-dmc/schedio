@@ -88,8 +88,10 @@ function HRMAIN({ checkSession }) {
     try {
       const queryString = `?type=${encodeURIComponent("Student Search")}&search=${encodeURIComponent(data)}`;
       const response = await axios.get(`${BACKEND_URL}/en/hrmainsearch${queryString}`);
-      setDisplay(3);
-      setstack((prev) => [...prev, [3, data]]);
+      // Own display value (7): sharing 3 with bookmarks highlighted student
+      // search results as "Bookmarks".
+      setDisplay(7);
+      setstack((prev) => [...prev, [7, data]]);
       setStudents(response.data);
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -122,7 +124,13 @@ function HRMAIN({ checkSession }) {
     }
   };
 
+  // Which list a student detail was opened from (bookmarks vs student
+  // search), so the header keeps the right highlight on display 4.
+  // Defaults to explore (e.g. deep links, project-team opens).
+  const [detailSource, setDetailSource] = useState("explore");
   const openstuinfo = async (data) => {
+    const from = stack.length ? stack[stack.length - 1][0] : null;
+    setDetailSource(from === 3 ? "bookmarks" : "explore");
     setDisplay(4);
     setSendDataToStudent(data);
     setstack((prev) => [...prev, [4, data]]);
@@ -159,7 +167,7 @@ function HRMAIN({ checkSession }) {
   const handlePreviousPage = () => { if (currentPage > 1) setCurrentPage((p) => p - 1); };
 
   const killpage = () => {
-    if (projid) navigate("/");
+    if (projid) navigate("/", { replace: true });
     else { setDisplay(2); setSendDataToStudent(null); }
   };
 
@@ -251,19 +259,19 @@ function HRMAIN({ checkSession }) {
     { key: "explore", label: "Explore", icon: <Compass className="h-4 w-4" />, to: "/hrmain" },
     { key: "bookmarks", label: "Bookmarks", icon: <Bookmark className="h-4 w-4" />, to: "/hrmain" },
   ];
-  const activeKey = display === 3 || display === 4 ? "bookmarks" : "explore";
+  const activeKey = display === 3 ? "bookmarks" : display === 4 ? detailSource : "explore";
 
   // Header nav mirrors the in-content tab bar: Explore refreshes the catalog,
-  // Bookmarks loads the shortlist (student search results and bookmarks share
-  // the display-3 list, so detail views keep the Bookmarks highlight). A deep
-  // link URL (/hrmain/:projid) is cleared first so refresh cannot reopen the
-  // detail view; the catalog path bypasses fetchData's deep-link branch for
-  // the same reason. (The Students item was removed — the students view only
+  // Bookmarks loads the shortlist. Student search results have their own
+  // display value (7, highlighted as Explore); a deep-link URL
+  // (/hrmain/:projid) is cleared first so refresh cannot reopen the detail
+  // view, and the catalog path bypasses fetchData's deep-link branch for the
+  // same reason. (The Students item was removed — the students view only
   // exists as a detail page needing a student id, so a header button for it
   // would be decorative again.)
   const handleNavKey = (key) => {
     if (projid) {
-      navigate("/hrmain");
+      navigate("/hrmain", { replace: true });
     }
     if (key === "bookmarks") {
       ShowBookmarks();
@@ -380,7 +388,7 @@ function HRMAIN({ checkSession }) {
     </div>
   );
 
-  const inSearchView = display === 0 || display === 2 || display === 6 || display === 3;
+  const inSearchView = display === 0 || display === 2 || display === 6 || display === 3 || display === 7;
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -507,7 +515,7 @@ function HRMAIN({ checkSession }) {
             />
             {projects.length === 0 ? <NothingHere title="No matches" description="Try a different keyword or popular search above." /> : renderProjectGrid(projects)}
           </div>
-        ) : display === 3 ? (
+        ) : display === 3 || display === 7 ? (
           <div className="space-y-4">
             <PageHeader
               eyebrow="Shortlist"

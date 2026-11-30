@@ -95,7 +95,7 @@ export default function HomeComponents({ checkSession }) {
     // projid alone (also covers a stale :projid URL on a list view), while
     // the detail state is cleared only when detail is showing.
     if (projid) {
-      navigate("/main");
+      navigate("/main", { replace: true });
     }
     if (display === 4 || sendDataToStudent) {
       setSendDataToStudent(null);
@@ -308,7 +308,7 @@ export default function HomeComponents({ checkSession }) {
 
   const killpage = () => {
     if (projid) {
-      navigate("/main");
+      navigate("/main", { replace: true });
     }
     setDisplay(prevdisplay);
     setSendDataToStudent(null);

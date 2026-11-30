@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { Card, CardContent } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
+import { Skeleton } from "./ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -67,6 +68,9 @@ export default function HomeComponents({ checkSession }) {
   const [optionclick, setOptionclick] = useState(0);
   const [pill, setPill] = useState("All");
   const [sortBy, setSortBy] = useState("recent");
+  // True once the project list has settled (success or failure). The hero
+  // badges render skeletons until then instead of flashing wrong zeros.
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
   // True when the last liked-projects fetch failed: the liked list shows an
   // error state instead of stale search results (or a misleading empty list).
   // Scoped to the liked view only; search flows keep their existing behavior.
@@ -263,6 +267,8 @@ export default function HomeComponents({ checkSession }) {
       setStudentproj(data);
     } catch (error) {
       console.error("error occurred:", error);
+    } finally {
+      setProjectsLoaded(true);
     }
   };
   const handleskillprj = async (skillname) => {
@@ -314,6 +320,7 @@ export default function HomeComponents({ checkSession }) {
 
   useEffect(() => {
     handlestudentdetail();
+    handlegetproject();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -402,12 +409,21 @@ export default function HomeComponents({ checkSession }) {
               Showcase your builds, explore peer projects and get discovered by recruiters.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Badge variant="secondary" className="border-0 bg-white/15 px-3 py-1 text-white">
-                {studentproj?.length ?? 0} projects
-              </Badge>
-              <Badge variant="secondary" className="border-0 bg-white/15 px-3 py-1 text-white">
-                {totalLikes} likes earned
-              </Badge>
+              {projectsLoaded ? (
+                <>
+                  <Badge variant="secondary" className="border-0 bg-white/15 px-3 py-1 text-white">
+                    {studentproj?.length ?? 0} projects
+                  </Badge>
+                  <Badge variant="secondary" className="border-0 bg-white/15 px-3 py-1 text-white">
+                    {totalLikes} likes earned
+                  </Badge>
+                </>
+              ) : (
+                <>
+                  <Skeleton className="h-[26px] w-28 rounded-full bg-white/15" />
+                  <Skeleton className="h-[26px] w-32 rounded-full bg-white/15" />
+                </>
+              )}
               {studentdetail?.college_name && (
                 <Badge variant="secondary" className="border-0 bg-white/15 px-3 py-1 text-white">
                   {studentdetail.college_name}

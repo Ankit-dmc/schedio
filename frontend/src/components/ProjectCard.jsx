@@ -1,5 +1,5 @@
 import React from "react";
-import { Heart, MessageSquare, Share2, ArrowUpRight } from "lucide-react";
+import { Heart, MessageSquare, Share2, Check, AlertTriangle, ArrowUpRight } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -19,6 +19,16 @@ function initialsOf(name = "") {
 }
 
 export default function ProjectCard({ projinfo, onOpen, onLike, liked = false }) {
+  // Hooks must run unconditionally on every render, including when there is
+  // nothing to show yet — the early return below comes after all of them.
+  const [coverFailed, setCoverFailed] = React.useState(false);
+  // Share-button feedback: idle | copied | failed. No toast system exists in
+  // this repo, so the button itself flips to a transient confirmation.
+  const [shareState, setShareState] = React.useState("idle");
+  const shareTimer = React.useRef(null);
+  React.useEffect(() => () => {
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+  }, []);
   if (!projinfo) return null;
   const info = projinfo;
   const cover = info.photo
@@ -31,8 +41,58 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
     : info.commentCount ?? 0;
   const college = info.College || info.college || "";
   const date = info.Date ? new Date(info.Date).toLocaleDateString() : "";
-  const [coverFailed, setCoverFailed] = React.useState(false);
   const showCover = cover && !coverFailed;
+  const flashShareState = (state) => {
+    setShareState(state);
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+    shareTimer.current = setTimeout(() => setShareState("idle"), 2000);
+  };
+  const copyLegacy = (text) => {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.setAttribute("readonly", "");
+    textArea.style.position = "fixed";
+    textArea.style.opacity = "0";
+    document.body.appendChild(textArea);
+    try {
+      textArea.select();
+      if (!document.execCommand("copy")) {
+        throw new Error("legacy copy failed");
+      }
+    } finally {
+      document.body.removeChild(textArea);
+    }
+  };
+  const handleShare = async (e) => {
+    e.stopPropagation();
+    const id = info._id;
+    if (!id) {
+      flashShareState("failed");
+      return;
+    }
+    const url = `${window.location.origin}/main/${id}`;
+    // Single attempt per path: the async clipboard gets one legacy fallback
+    // on failure; when the async API is absent there is only the one legacy
+    // attempt (no double execCommand/focus steal for the same click).
+    const hasAsyncClipboard = !!(
+      navigator.clipboard && navigator.clipboard.writeText
+    );
+    try {
+      if (hasAsyncClipboard) {
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch (asyncError) {
+          copyLegacy(url);
+        }
+      } else {
+        copyLegacy(url);
+      }
+      flashShareState("copied");
+    } catch (error) {
+      console.error("Copy failed:", error);
+      flashShareState("failed");
+    }
+  };
 
   return (
     <Card className="card-lift group flex h-full flex-col overflow-hidden rounded-2xl">
@@ -117,19 +177,27 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
           <Button
             variant="ghost"
             size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              const id = info._id;
-              if (id && navigator.clipboard) {
-                navigator.clipboard
-                  .writeText(`${window.location.origin}/main/${id}`)
-                  .catch(() => {});
-              }
-            }}
-            aria-label="Share project"
+            onClick={handleShare}
+            aria-label={shareState === "copied" ? "Link copied" : shareState === "failed" ? "Copy failed" : "Share project"}
+            aria-live="polite"
+            className="whitespace-nowrap"
           >
-            <Share2 className="h-4 w-4" />
-            <span className="sr-only">Share</span>
+            {shareState === "copied" ? (
+              <>
+                <Check className="h-4 w-4 text-green-600 dark:text-green-400" />
+                <span className="text-xs">Copied</span>
+              </>
+            ) : shareState === "failed" ? (
+              <>
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                <span className="text-xs">Failed</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="h-4 w-4" />
+                <span className="sr-only">Share</span>
+              </>
+            )}
           </Button>
           {onOpen && (
             <Button variant="outline" size="sm" onClick={() => onOpen(info)}>

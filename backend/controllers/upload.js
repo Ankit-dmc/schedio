@@ -65,22 +65,17 @@ const MAX_ZIP_TOTAL_BYTES = 15 * 1024 * 1024;
 const MAX_TEAM_MEMBERS = 20;
 const MAX_EXTRA_PHOTOS = 10;
 
-// Paid external APIs (Gemini, RapidAPI) are per-user rate limited so a single
-// signed-in account cannot drain the project keys. Counters live in MongoDB
-// because the production deployment is serverless and in-memory state is not
-// shared between instances; the Map below is only a fallback for when the
-// database connection is not ready yet.
-const EXPLAIN_RATE_LIMIT_MAX = 10;
-const EXPLAIN_RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const PLAGIARISM_RATE_LIMIT_MAX = 10;
-const PLAGIARISM_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+// Paid external APIs (Gemini, RapidAPI) share one per-user budget so a single
+// account cannot drain the project keys. Counters live in MongoDB because the
+// production deployment is serverless; there is deliberately no in-memory
+// fallback, so requests fail closed (503) if the limit cannot be enforced.
+const PAID_API_RATE_LIMIT_MAX = 10;
+const PAID_API_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_COLLECTION = 'apiRateLimits';
-const RATE_LIMIT_MEMORY = new Map();
-const MAX_RATE_LIMIT_BUCKETS = 10000;
+const RATE_LIMIT_EPOCH = new Date(0);
 let rateLimitIndexPromise = null;
 
 const ensureRateLimitIndex = () => {
-    if (!db) return Promise.resolve();
     if (!rateLimitIndexPromise) {
         rateLimitIndexPromise = db
             .collection(RATE_LIMIT_COLLECTION)
@@ -92,73 +87,74 @@ const ensureRateLimitIndex = () => {
     return rateLimitIndexPromise;
 };
 
-const takeMemoryRateLimit = (key, max, windowMs, now = Date.now()) => {
-    let bucket = RATE_LIMIT_MEMORY.get(key);
-    if (!bucket || now >= bucket.resetAt) {
-        bucket = { count: 0, resetAt: now + windowMs };
-        RATE_LIMIT_MEMORY.set(key, bucket);
-    }
-    bucket.count += 1;
-
-    if (RATE_LIMIT_MEMORY.size > MAX_RATE_LIMIT_BUCKETS) {
-        for (const [bucketKey, value] of RATE_LIMIT_MEMORY) {
-            if (now >= value.resetAt) RATE_LIMIT_MEMORY.delete(bucketKey);
-        }
-        while (RATE_LIMIT_MEMORY.size > MAX_RATE_LIMIT_BUCKETS) {
-            RATE_LIMIT_MEMORY.delete(RATE_LIMIT_MEMORY.keys().next().value);
-        }
-    }
-
-    if (bucket.count > max) {
-        return {
-            allowed: false,
-            retryAfter: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
-        };
-    }
-    return { allowed: true };
+// The signed-in account must have completed signup (status 1). Sessions left
+// over from an unfinished signup only have loggedInemail and must not be able
+// to spend the paid API keys.
+const getPaidApiUser = (req) => {
+    const mail = req.session ? req.session.loggedInemail : undefined;
+    if (!mail || req.session.status !== 1) return null;
+    return mail;
 };
 
 const takeRateLimit = async (key, max, windowMs) => {
-    const now = Date.now();
+    if (!db) return { unavailable: true };
 
-    if (db) {
-        try {
-            await ensureRateLimitIndex();
-            const collection = db.collection(RATE_LIMIT_COLLECTION);
-            const active = await collection.findOneAndUpdate(
-                { _id: key, resetAt: { $gt: new Date(now) } },
-                { $inc: { count: 1 } },
-                { returnDocument: 'after' }
-            );
-            if (active) {
-                const resetAt = active.resetAt?.getTime?.() ?? now + windowMs;
-                if (active.count > max) {
-                    return {
-                        allowed: false,
-                        retryAfter: Math.max(1, Math.ceil((resetAt - now) / 1000)),
-                    };
-                }
-                return { allowed: true };
-            }
+    try {
+        await ensureRateLimitIndex();
+        const collection = db.collection(RATE_LIMIT_COLLECTION);
+        const now = new Date();
+        const resetAt = new Date(now.getTime() + windowMs);
 
-            // First request in this window (or the previous window expired).
-            await collection.updateOne(
-                { _id: key },
-                { $set: { count: 1, resetAt: new Date(now + windowMs) } },
-                { upsert: true }
-            );
-            return { allowed: true };
-        } catch (error) {
-            console.error('Rate limit store error:', error.message);
+        // Single atomic upsert: reset the bucket when the window has elapsed,
+        // otherwise increment it. A read-then-write would let concurrent
+        // requests all reset to count=1 at the window boundary.
+        const bucket = await collection.findOneAndUpdate(
+            { _id: key },
+            [
+                {
+                    $set: {
+                        count: {
+                            $cond: [
+                                { $lte: [{ $ifNull: ['$resetAt', RATE_LIMIT_EPOCH] }, now] },
+                                1,
+                                { $add: [{ $ifNull: ['$count', 0] }, 1] },
+                            ],
+                        },
+                        resetAt: {
+                            $cond: [
+                                { $lte: [{ $ifNull: ['$resetAt', RATE_LIMIT_EPOCH] }, now] },
+                                resetAt,
+                                '$resetAt',
+                            ],
+                        },
+                    },
+                },
+            ],
+            { upsert: true, returnDocument: 'after' }
+        );
+        if (!bucket) return { unavailable: true };
+
+        if (bucket.count > max) {
+            const resetMs = bucket.resetAt?.getTime?.() ?? resetAt.getTime();
+            return {
+                allowed: false,
+                retryAfter: Math.max(1, Math.ceil((resetMs - Date.now()) / 1000)),
+            };
         }
+        return { allowed: true };
+    } catch (error) {
+        console.error('Rate limit store error:', error.message);
+        return { unavailable: true };
     }
-
-    return takeMemoryRateLimit(key, max, windowMs, now);
 };
 
 const enforceRateLimit = async (res, key, max, windowMs) => {
     const result = await takeRateLimit(key, max, windowMs);
     if (result.allowed) return true;
+    if (result.unavailable) {
+        res.status(503).json({ error: 'Rate limiting unavailable, try again shortly' });
+        return false;
+    }
 
     res.set('Retry-After', String(result.retryAfter));
     res.status(429).json({ error: 'Too many requests, please try again later' });
@@ -503,23 +499,24 @@ function getFolderStructure(zipEntries) {
 
 const explainCode = async (req, res) => {
   try {
-    const mail = req.session ? req.session.loggedInemail : undefined;
+    const mail = getPaidApiUser(req);
     if (!mail) {
       return res.status(401).json({ error: 'Sign-in required' });
-    }
-    if (!(await enforceRateLimit(
-      res,
-      `explain:${mail}`,
-      EXPLAIN_RATE_LIMIT_MAX,
-      EXPLAIN_RATE_LIMIT_WINDOW_MS
-    ))) {
-      return;
     }
     if (!req.body || !req.body.data) {
       return res.status(400).json({ error: 'Missing code to explain' });
     }
     if (!geminiapi) {
       return res.status(500).json({ error: 'Code explanation is not configured' });
+    }
+    // Rate-limit just before the paid call so invalid requests never burn quota.
+    if (!(await enforceRateLimit(
+      res,
+      `paidapi:${mail}`,
+      PAID_API_RATE_LIMIT_MAX,
+      PAID_API_RATE_LIMIT_WINDOW_MS
+    ))) {
+      return;
     }
     const code = "Use only normal text. Don't use markdown. Explain the following code:-  " + req.body.data;
 
@@ -551,17 +548,9 @@ const explainCode = async (req, res) => {
 };
 
 const checkPlagarism = async (req, res) => {
-    const mail = req.session ? req.session.loggedInemail : undefined;
+    const mail = getPaidApiUser(req);
     if (!mail) {
         return res.status(401).json({ error: 'Sign-in required' });
-    }
-    if (!(await enforceRateLimit(
-        res,
-        `plagiarism:${mail}`,
-        PLAGIARISM_RATE_LIMIT_MAX,
-        PLAGIARISM_RATE_LIMIT_WINDOW_MS
-    ))) {
-        return;
     }
     const body = req.body || {};
     const textToCheck = body.textToCheck;
@@ -571,6 +560,15 @@ const checkPlagarism = async (req, res) => {
     const rapidApiKey = plagiarismapi || plagarismapi;
     if (!rapidApiKey) {
         return res.status(500).json({ error: 'Plagiarism check is not configured' });
+    }
+    // Rate-limit just before the paid call so invalid requests never burn quota.
+    if (!(await enforceRateLimit(
+        res,
+        `paidapi:${mail}`,
+        PAID_API_RATE_LIMIT_MAX,
+        PAID_API_RATE_LIMIT_WINDOW_MS
+    ))) {
+        return;
     }
     const options = {
         method: 'POST',

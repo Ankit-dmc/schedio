@@ -40,7 +40,7 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
         {showCover ? (
           <img
             src={cover}
-            alt={info.Project_Name || "Project cover"}
+            alt=""
             loading="lazy"
             onError={() => setCoverFailed(true)}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -60,7 +60,7 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
       <CardHeader className="space-y-2 pb-2">
         <div className="flex items-center gap-2.5">
           <Avatar className="h-8 w-8 ring-2 ring-primary/15">
-            {showCover ? <AvatarImage src={cover} alt={info.Project_Name} /> : null}
+            {showCover ? <AvatarImage src={cover} alt="" /> : null}
             <AvatarFallback className="text-[11px] font-bold">{initialsOf(info.Project_Name)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">

@@ -223,7 +223,13 @@ To run the project locally, follow these steps.
    geminiapi=your-gemini-api-key
    url=mongodb://your-connection-url/database-name?retryWrites=true&w=majority
    FRONTEND_URL=https://your-frontend-domain
+   BACKEND_PUBLIC_URL=https://your-api-domain
    ```
+   > `BACKEND_PUBLIC_URL` is the public origin of this API container. It feeds
+   > the Content-Security-Policy (`connect/img/media-src`) so the SPA can call
+   > the API and load media when `BACKEND_URL` is cross-origin (split
+   > deployments). Omit it when the API is same-origin. Comma-separated list
+   > accepted, same format as `FRONTEND_URL`.
 
    > `FRONTEND_URL` must be a full `https://` origin (browsers never send a
    > bare hostname as `Origin`, so `website-url` without a scheme blocks all

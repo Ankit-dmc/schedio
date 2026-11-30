@@ -40,18 +40,18 @@ app.use(
 // inline scripts — the theme init lives in /theme-init.js), Google Fonts,
 // project media/avatars, and API calls to BACKEND_URL (absolute URL).
 //
-// BACKEND_URL is same-origin in the single-container/Vercel topologies but
-// cross-origin in split deployments (frontend on Vercel + separate API), so
-// the API origin is derived per request from Host instead of hardcoding
-// 'self': single-container it reduces to the document origin; split it is
-// the api domain the frontend calls. No new config, nothing for split
-// operators to extend.
-const apiOrigin = (req) => {
-  const host = req.get('host');
-  if (!host) return "'self'";
-  const protocol = req.protocol || 'https';
-  return `${protocol}://${host}`;
-};
+// BACKEND_URL is same-origin in the single-container topology but cross-origin
+// in split deployments (frontend on Vercel + separate API), so extra resource
+// origins come from the BACKEND_PUBLIC_URL server variable (comma-separated
+// like FRONTEND_URL; unset = same-origin only). This list is static at boot
+// so responses stay cache-safe. It only protects documents served by this
+// backend (single-container, or the api origin loaded directly); a document
+// served from a separate Vercel frontend host gets its headers from that
+// host, not from here.
+const extraApiOrigins = String(process.env.BACKEND_PUBLIC_URL || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter((s) => /^https?:\/\/[^/]+$/.test(s));
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -64,13 +64,20 @@ app.use(
         // runtime; style injection cannot execute script.
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-        // Project media, avatars and fallbacks live under BACKEND_URL, which
-        // may be cross-origin (split topology); blob:/data: cover object
-        // URLs and inline placeholders.
-        imgSrc: ["'self'", "data:", "blob:", apiOrigin],
-        mediaSrc: ["'self'", "blob:", apiOrigin],
-        // API calls go to BACKEND_URL (see above).
-        connectSrc: ["'self'", apiOrigin],
+        // Project media, avatars and fallbacks live under BACKEND_URL (see
+        // above); blob:/data: cover object URLs and inline placeholders.
+        imgSrc: ["'self'", "data:", "blob:", ...extraApiOrigins],
+        mediaSrc: ["'self'", "blob:", ...extraApiOrigins],
+        // API calls and font preconnects. BACKEND_URL origins (see above);
+        // preconnect hints are governed by connect-src, so the font origins
+        // are listed here too (stylesheet/font loading itself is covered by
+        // style-src/font-src).
+        connectSrc: [
+          "'self'",
+          "https://fonts.googleapis.com",
+          "https://fonts.gstatic.com",
+          ...extraApiOrigins,
+        ],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],

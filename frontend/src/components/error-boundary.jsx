@@ -3,9 +3,10 @@ import { AlertTriangle, RotateCcw, Home } from "lucide-react";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
 
-// Top-level crash guard: without this, any render-time throw (or a lazy
-// chunk failing to load during a backend 500 window) unmounts the whole
-// tree and leaves an empty #root — a blank page with no error and no retry.
+// Outermost crash guard, mounted in main.jsx around the whole app (boot
+// included): without this, any throw during the initial render — including
+// a lazy chunk failing to load while the backend 500s — unmounts the whole
+// tree into a blank #root with no error and no retry.
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -21,7 +22,10 @@ export class ErrorBoundary extends React.Component {
   }
 
   handleRetry = () => {
-    this.setState({ error: null });
+    // A full reload: React.lazy caches rejected chunk imports, so merely
+    // resetting boundary state would re-throw the same error immediately.
+    // Reloading refetches chunks and re-runs boot from a clean state.
+    window.location.reload();
   };
 
   render() {
@@ -33,7 +37,7 @@ export class ErrorBoundary extends React.Component {
         <EmptyState
           icon={AlertTriangle}
           title="Something went wrong"
-          description="The page could not be displayed. Your data is safe — try again, or go back to the home page."
+          description="The page could not be displayed. Try reloading — if the problem persists, go back to the home page and try again later."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button size="sm" onClick={this.handleRetry} className="rounded-full">

@@ -223,10 +223,15 @@ export default function HomeComponents({ checkSession }) {
         if (response.data === 1) {
           setDisplay(4);
           setSendDataToStudent(projid);
+        } else {
+          navigate("/main", { replace: true });
         }
       }
     } catch (error) {
       console.error("Error fetching data:", error);
+      if (projid) {
+        navigate("/main", { replace: true });
+      }
     }
   };
 

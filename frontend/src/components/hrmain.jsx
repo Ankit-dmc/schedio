@@ -216,12 +216,18 @@ function HRMAIN({ checkSession }) {
         const response = await axios.get(`${BACKEND_URL}/en/validateurl?projid=${projid}`);
         if (response.data === 1) openproject(projid);
         else if (response.data === 2) openstuinfo(projid);
-        else navigate("/hrmain");
+        else navigate("/hrmain", { replace: true });
       } else {
         await fetchCatalog();
       }
     } catch (error) {
       console.error("Error fetching data:", error);
+      // Do not leave a stale deep-link URL in history: on validation failure
+      // the address bar would otherwise claim a detail view while showing the
+      // catalog (and Back would loop back into the same failure).
+      if (projid) {
+        navigate("/hrmain", { replace: true });
+      }
     }
   };
 

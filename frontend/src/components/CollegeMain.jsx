@@ -263,10 +263,15 @@ const CollegeMain = ({ checkSession }) => {
         );
         if (response.data === 1) handleclick(projid);
         else if (response.data === 2) handlestuclick(projid);
-        else navigate("/clgmain");
+        else navigate("/clgmain", { replace: true });
       }
     } catch (error) {
       console.error("Error fetching data:", error);
+      // Same as an invalid id: do not leave the stale deep-link URL in
+      // history, or Back loops back into the same failed validation.
+      if (projid) {
+        navigate("/clgmain", { replace: true });
+      }
     }
   };
 

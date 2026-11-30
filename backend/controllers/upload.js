@@ -74,70 +74,15 @@ const PAID_API_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 // Input caps so one account cannot bill large prompts against the project keys.
 const MAX_EXPLAIN_CODE_CHARS = 20000;
 const MAX_PLAGIARISM_TEXT_CHARS = 20000;
-const RATE_LIMIT_COLLECTION = 'apiRateLimits';
-const RATE_LIMIT_EPOCH = new Date(0);
-// Cap how long a paid request waits for a reconnect before failing closed.
-const RECONNECT_TIMEOUT_MS = 3000;
-// Minimum gap between background reconnect attempts when MongoDB is down.
-const RECONNECT_INTERVAL_MS = 5000;
-let rateLimitIndexPromise = null;
-let rateLimitIndexReady = false;
-let reconnectPromise = null;
-let lastReconnectAttempt = 0;
-
-// Retry the MongoDB connection in the background: the boot-time
-// connectWithRetry runs once, so without this the paid endpoints would stay
-// 503 forever after a transient outage. Never rejects and never leaves an
-// unhandled rejection; requests wait at most RECONNECT_TIMEOUT_MS.
-const ensureDb = () => {
-    if (db) return Promise.resolve(db);
-    const now = Date.now();
-    if (now - lastReconnectAttempt < RECONNECT_INTERVAL_MS) {
-        return Promise.resolve(db);
-    }
-    lastReconnectAttempt = now;
-    if (!reconnectPromise) {
-        reconnectPromise = client
-            .connect()
-            .then(
-                () => {
-                    db = client.db();
-                },
-                (error) => {
-                    console.error('MongoDB reconnect attempt failed:', error.message);
-                }
-            )
-            .finally(() => {
-                reconnectPromise = null;
-            });
-    }
-    const timeout = new Promise((resolve) => setTimeout(resolve, RECONNECT_TIMEOUT_MS));
-    return Promise.race([reconnectPromise, timeout]).then(() => db);
-};
-
-// Resolves true once the TTL index exists. A failure is NOT cached: the next
-// paid call retries, and until it succeeds paid calls fail closed (503) so
-// apiRateLimits can never grow unbounded without expiry.
-const ensureRateLimitIndex = () => {
-    if (rateLimitIndexReady) return Promise.resolve(true);
-    if (!rateLimitIndexPromise) {
-        rateLimitIndexPromise = db
-            .collection(RATE_LIMIT_COLLECTION)
-            .createIndex({ resetAt: 1 }, { expireAfterSeconds: 0 })
-            .then(
-                () => {
-                    rateLimitIndexReady = true;
-                    return true;
-                },
-                (error) => {
-                    console.error('Failed to create rate limit index:', error.message);
-                    rateLimitIndexPromise = null;
-                    return false;
-                }
-            );
-    }
-    return rateLimitIndexPromise;
-};
+const { createRateLimiter } = require('../rateLimit.js');
+const paidApiLimiter = createRateLimiter({
+  getDb: () => db,
+  connect: async () => {
+    await client.connect();
+    db = client.db();
+  },
+});
+const enforceRateLimit = paidApiLimiter.enforceRateLimit;
 
 // The signed-in account must have completed signup (status 1). Sessions left
 // over from an unfinished signup only have loggedInemail and must not be able
@@ -146,72 +91,6 @@ const getPaidApiUser = (req) => {
     const mail = req.session ? req.session.loggedInemail : undefined;
     if (!mail || req.session.status !== 1) return null;
     return mail;
-};
-
-const takeRateLimit = async (key, max, windowMs) => {
-    await ensureDb();
-    if (!db) return { unavailable: true };
-
-    try {
-        if (!(await ensureRateLimitIndex())) return { unavailable: true };
-        const collection = db.collection(RATE_LIMIT_COLLECTION);
-        const now = new Date();
-        const resetAt = new Date(now.getTime() + windowMs);
-
-        // Single atomic upsert: reset the bucket when the window has elapsed,
-        // otherwise increment it. A read-then-write would let concurrent
-        // requests all reset to count=1 at the window boundary.
-        const bucket = await collection.findOneAndUpdate(
-            { _id: key },
-            [
-                {
-                    $set: {
-                        count: {
-                            $cond: [
-                                { $lte: [{ $ifNull: ['$resetAt', RATE_LIMIT_EPOCH] }, now] },
-                                1,
-                                { $add: [{ $ifNull: ['$count', 0] }, 1] },
-                            ],
-                        },
-                        resetAt: {
-                            $cond: [
-                                { $lte: [{ $ifNull: ['$resetAt', RATE_LIMIT_EPOCH] }, now] },
-                                resetAt,
-                                '$resetAt',
-                            ],
-                        },
-                    },
-                },
-            ],
-            { upsert: true, returnDocument: 'after' }
-        );
-        if (!bucket) return { unavailable: true };
-
-        if (bucket.count > max) {
-            const resetMs = bucket.resetAt?.getTime?.() ?? resetAt.getTime();
-            return {
-                allowed: false,
-                retryAfter: Math.max(1, Math.ceil((resetMs - Date.now()) / 1000)),
-            };
-        }
-        return { allowed: true };
-    } catch (error) {
-        console.error('Rate limit store error:', error.message);
-        return { unavailable: true };
-    }
-};
-
-const enforceRateLimit = async (res, key, max, windowMs) => {
-    const result = await takeRateLimit(key, max, windowMs);
-    if (result.allowed) return true;
-    if (result.unavailable) {
-        res.status(503).json({ error: 'Rate limiting unavailable, try again shortly' });
-        return false;
-    }
-
-    res.set('Retry-After', String(result.retryAfter));
-    res.status(429).json({ error: 'Too many requests, please try again later' });
-    return false;
 };
 
 const approxBase64Bytes = (b64) =>

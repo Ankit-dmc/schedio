@@ -30,11 +30,7 @@ export default function SignIn({ setUserData }) {
                 '/en/signin',
                 formData
             );
-            if (response.data.message === 'User Not found') {
-                setErrorMessage("User Doesn't exist");
-            } else if (response.data.message === 'Wrong Password') {
-                setErrorMessage('Wrong Password');
-            } else if (response.data.checkstudent === 0) {
+            if (response.data.checkstudent === 0) {
                 setUserData([response.data.user.username, 0, 1]);
                 navigate('/main');
             } else if (response.data.checkstudent === 1) {
@@ -49,7 +45,10 @@ export default function SignIn({ setUserData }) {
                 );
             }
         } catch (error) {
-            setErrorMessage('Login failed. Please check your credentials.');
+            // Authentication failures (401) and throttling (429/503) surface here.
+            setErrorMessage(
+                error.response?.data?.message || 'Login failed. Please check your credentials.'
+            );
         } finally {
             setLoading(false);
         }

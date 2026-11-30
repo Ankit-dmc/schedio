@@ -24,7 +24,9 @@ app.use(
       if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-      return callback(new Error("CORS origin not allowed"));
+      const rejection = new Error("CORS origin not allowed");
+      rejection.code = "CORS_ORIGIN_DENIED";
+      return callback(rejection);
     },
     credentials: true,
   }),
@@ -92,9 +94,25 @@ app.get(/.*/, function (req, res) {
   }
 });
 
-app.listen(port, function () {
-  console.log(
-    "server is running on Production:-",
-    process.env.NODE_ENV == "production" ? "true" : "false",
-  );
+// Error-handling middleware (must be registered after all routes): converts
+// CORS origin rejections into a clean 403 JSON response. Without this, the
+// cors callback error falls through to Express's default handler, which
+// returns a 500 HTML page and pollutes error monitoring. Anything else is
+// passed through to the default handler untouched.
+app.use((err, req, res, next) => {
+  if (err && err.code === "CORS_ORIGIN_DENIED") {
+    return res.status(403).json({ error: "Origin not allowed" });
+  }
+  return next(err);
 });
+
+if (require.main === module) {
+  app.listen(port, function () {
+    console.log(
+      "server is running on Production:-",
+      process.env.NODE_ENV == "production" ? "true" : "false",
+    );
+  });
+}
+
+module.exports = app;

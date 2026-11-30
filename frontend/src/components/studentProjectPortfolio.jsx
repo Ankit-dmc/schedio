@@ -364,11 +364,11 @@ export default function StudentProjectProfile({ dis, ...props }) {
                     <p className="text-sm text-muted-foreground">{projdata.College}</p>
                   </div>
                   <div className="ml-auto flex items-center gap-1">
-                    <Button variant="ghost" size="sm" onClick={handlelike} aria-label="Like project" className="rounded-full">
+                    <span className="grid h-8 w-8 place-items-center" aria-hidden="true">
                       <Heart
-                        className={`h-4 w-4 ${like === 1 ? "fill-destructive text-destructive" : ""}`}
+                        className={`h-4 w-4 ${like === 1 ? "fill-destructive text-destructive" : "text-muted-foreground"}`}
                       />
-                    </Button>
+                    </span>
                     <span className="text-sm text-muted-foreground">{key} Likes</span>
                   </div>
                 </CardHeader>

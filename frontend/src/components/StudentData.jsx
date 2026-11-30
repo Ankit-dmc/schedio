@@ -27,7 +27,13 @@ export default function StudentData({
   openproject,
   ...props
 }) {
-  const projid = props.studata;
+  // Accept either a raw id or a whole student object (some callers pass the
+  // row object); validate before fetching. A missing/malformed id used to
+  // fire a doomed request (400) and then render an empty profile — now it
+  // renders an explicit error instead.
+  const rawId = props.studata;
+  const projid = rawId && typeof rawId === "object" ? rawId._id : rawId;
+  const isValidId = typeof projid === "string" && /^[0-9a-fA-F]{24}$/.test(projid);
   const [bookmark, setbookmark] = useState(0);
   const [showCopyMessage, setShowCopyMessage] = useState(false);
 
@@ -74,6 +80,9 @@ export default function StudentData({
   };
 
   useEffect(() => {
+    if (!isValidId) {
+      return;
+    }
     const checkbookmark = async () => {
       const response = await axios.post(
         `${BACKEND_URL}/en/checkbookmark`,
@@ -82,12 +91,15 @@ export default function StudentData({
       setbookmark(response.data);
     };
     checkbookmark();
-  }, [projid]);
+  }, [projid, isValidId]);
 
   const [studata, setstudata] = useState("null");
   const [projects, setprojects] = useState([]);
 
   useEffect(() => {
+    if (!isValidId) {
+      return;
+    }
     const fetchData = async () => {
       const response = await axios.post(
         `${BACKEND_URL}/en/getstudendata`,
@@ -97,7 +109,7 @@ export default function StudentData({
     };
 
     fetchData();
-  }, [projid]);
+  }, [projid, isValidId]);
 
   useEffect(() => {
     const fetchprojdata = async () => {
@@ -123,6 +135,34 @@ export default function StudentData({
     { icon: Compass, label: "Domains", value: domains.length },
     { icon: Layers, label: "Skills", value: skillList.length },
   ];
+
+  if (!isValidId) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Student profile"
+          title="Profile unavailable"
+          description="This profile link is invalid. It may be from an outdated search result."
+          actions={
+            <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
+              <ArrowLeft className="h-4 w-4" />
+              Go back
+            </Button>
+          }
+        />
+        <EmptyState
+          title="Could not load this profile"
+          description="Check the link and try again, or pick another student from the list."
+          action={
+            <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
+              <ArrowLeft className="h-4 w-4" />
+              Back to list
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

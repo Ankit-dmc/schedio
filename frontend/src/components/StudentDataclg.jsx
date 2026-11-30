@@ -26,7 +26,12 @@ import NothingHere from "./nothinghere";
 import { BACKEND_URL } from "../lib/backend";
 
 export default function StudentDataclg({ dis, handleclick, ...props }) {
-  const projid = props.studata;
+  // Accept either a raw id or a whole student object; validate before
+  // fetching. A missing/malformed id used to fire a doomed request (400) and
+  // then render an endless loading/empty profile — now an explicit error.
+  const rawId = props.studata;
+  const projid = rawId && typeof rawId === "object" ? rawId._id : rawId;
+  const isValidId = typeof projid === "string" && /^[0-9a-fA-F]{24}$/.test(projid);
   const [showCopyMessage, setShowCopyMessage] = useState(false);
   const exit = () => dis();
 
@@ -47,6 +52,9 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
   const [loadingProjects, setLoadingProjects] = useState(true);
 
   useEffect(() => {
+    if (!isValidId) {
+      return;
+    }
     const fetchData = async () => {
       const response = await axios.post(
         `${BACKEND_URL}/en/getstudendata`,
@@ -55,7 +63,7 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
       setstudata(response.data);
     };
     fetchData();
-  }, [projid]);
+  }, [projid, isValidId]);
 
   useEffect(() => {
     const fetchprojdata = async () => {
@@ -79,6 +87,27 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
     : undefined;
 
   const loaded = studata && studata !== "null";
+
+  if (!isValidId) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="Student"
+          title="Profile unavailable"
+          description="This profile link is invalid. It may be from an outdated search result."
+          actions={
+            <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
+              <ArrowLeft className="h-4 w-4" /> Go back
+            </Button>
+          }
+        />
+        <NothingHere
+          title="Could not load this profile"
+          description="Check the link and try again, or pick another student from the list."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

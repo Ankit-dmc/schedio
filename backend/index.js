@@ -10,6 +10,9 @@ var MongoDBStore = require("connect-mongodb-session")(session);
 const port = process.env.BACKEND_PORT || 3001;
 
 const { SESSION_KEY, url, FRONTEND_URL } = require("./settings/env.js");
+const helmet = require("helmet");
+
+app.disable("x-powered-by"); // helmet hides it too; explicit per #129
 
 // Allowed browser origins (comma-separated FRONTEND_URL supports the split
 // topology: e.g. "https://app.example.com,https://preview-*.vercel.app").
@@ -29,6 +32,81 @@ app.use(
       return callback(rejection);
     },
     credentials: true,
+  }),
+);
+// Defense-in-depth headers (#129). Applied before static + routes so the SPA
+// shell and API responses carry them alike. The directives below mirror what
+// the frontend actually loads: external IIFE bundles (script-src 'self', no
+// inline scripts — the theme init lives in /theme-init.js), Google Fonts,
+// project media/avatars, and API calls to BACKEND_URL (absolute URL).
+//
+// BACKEND_URL is same-origin in the single-container topology but cross-origin
+// in split deployments (frontend on Vercel + separate API), so extra resource
+// origins come from the BACKEND_PUBLIC_URL server variable (comma-separated).
+// Entries are normalized to scheme+host origins: a trailing slash or path is
+// stripped, and unparseable entries are dropped with a startup warning instead
+// of silently narrowing the policy. Unset = same-origin only. This list is
+// static at boot so responses stay cache-safe. It only protects documents
+// served by this backend (single-container, or the api origin loaded
+// directly); a document served from a separate Vercel frontend host gets its
+// headers from that host, not from here.
+const extraApiOrigins = String(process.env.BACKEND_PUBLIC_URL || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean)
+  .map((s) => {
+    try {
+      const url = new URL(s);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        throw new Error(`unsupported protocol ${url.protocol}`);
+      }
+      return url.origin;
+    } catch (error) {
+      console.warn(`Ignoring invalid BACKEND_PUBLIC_URL entry ${JSON.stringify(s)}: ${error.message}`);
+      return null;
+    }
+  })
+  .filter(Boolean);
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        // No inline scripts: React attaches listeners via addEventListener,
+        // which CSP does not restrict.
+        scriptSrc: ["'self'"],
+        // 'unsafe-inline' for styles: Tailwind/Radix inject <style> tags at
+        // runtime; style injection cannot execute script.
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        // Project media, avatars and fallbacks live under BACKEND_URL (see
+        // above); blob:/data: cover object URLs and inline placeholders.
+        imgSrc: ["'self'", "data:", "blob:", ...extraApiOrigins],
+        mediaSrc: ["'self'", "blob:", ...extraApiOrigins],
+        // API calls and font preconnects. BACKEND_URL origins (see above);
+        // preconnect hints are governed by connect-src, so the font origins
+        // are listed here too (stylesheet/font loading itself is covered by
+        // style-src/font-src).
+        connectSrc: [
+          "'self'",
+          "https://fonts.googleapis.com",
+          "https://fonts.gstatic.com",
+          ...extraApiOrigins,
+        ],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        // The session cookie is SameSite=None, so it IS sent in cross-site
+        // iframes: forbid framing except same-origin (X-Frame-Options:
+        // SAMEORIGIN is set by helmet's frameguard alongside this).
+        frameAncestors: ["'self'"],
+      },
+    },
+    // No cross-origin isolation needs: COEP/CORP defaults would break Google
+    // Fonts and same-origin media in split topologies.
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: false,
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   }),
 );
 if (process.env.NODE_ENV === "production") {

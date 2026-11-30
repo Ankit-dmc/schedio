@@ -102,14 +102,9 @@ export default function HomeComponents({ checkSession }) {
       // destination so the useEffect [projid] reset converges instead of
       // clobbering, and a fetch failure still leaves a list view (never a
       // broken detail). optionclick is intentionally untouched so back-nav
-      // from the liked list returns to the source tab. The list is cleared
-      // up front so a failed fetch shows the error state, not stale results
-      // from a previous search. The fetch only fills.
+      // from the liked list returns to the source tab.
       setPrevdisplay(6);
-      setDisplay(6);
-      setSugesstions([]);
-      setLikedError(false);
-      handlelikeClick();
+      refreshLikedList();
     } else if (key === "about") {
       handleOptionClick(5);
     } else {
@@ -164,6 +159,16 @@ export default function HomeComponents({ checkSession }) {
       setLikedError(true);
     }
   };
+
+  // Enter (or re-enter) the liked list with a fresh fetch: the suggestions
+  // array is shared with search, so landing on display 6 must clear it first
+  // or stale search results render under the "Liked projects" heading.
+  const refreshLikedList = () => {
+    setDisplay(6);
+    setSugesstions([]);
+    setLikedError(false);
+    handlelikeClick();
+  };
   const handlebackClick = () => {
     try {
       if (display === prevdisplay) {
@@ -174,10 +179,7 @@ export default function HomeComponents({ checkSession }) {
         // instead of rendering them under the "Liked projects" heading.
         // (Back from project detail needs no refetch — opening detail never
         // touches suggestions, so the liked list is still intact there.)
-        setDisplay(6);
-        setSugesstions([]);
-        setLikedError(false);
-        handlelikeClick();
+        refreshLikedList();
       } else {
         setDisplay(prevdisplay);
       }
@@ -211,7 +213,13 @@ export default function HomeComponents({ checkSession }) {
     event.preventDefault();
     setSearchterm(event.target.value);
     if (event.target.value.trim() === "") {
-      setDisplay(prevdisplay);
+      if (prevdisplay === 6) {
+        // Clearing a search that started from Liked: same refetch as Go
+        // back, or the just-typed search results would render as liked.
+        refreshLikedList();
+      } else {
+        setDisplay(prevdisplay);
+      }
       return;
     }
   };

@@ -170,6 +170,22 @@ const CollegeMain = ({ checkSession }) => {
 
   const FilterData = useCallback((data) => updateReceivedData(data), []);
 
+  // Full dashboard reset: search results carry no deeper history worth
+  // preserving, so going "back" from a search always lands on a fresh
+  // dashboard (issue #145) instead of stacking searches behind each other.
+  // Detail views (2/3) keep stack-based back navigation below.
+  const goDashboard = () => {
+    if (projid) {
+      navigate("/clgmain", { replace: true });
+    }
+    cancelSearch();
+    setSearchterm("");
+    setSugesstions([]);
+    setSendDataToStudent(null);
+    setstack([[0, receivedData.sort_by, receivedData.order, selectedYear]]);
+    goDisplay(0);
+  };
+
   const killpage = async () => {
     // Leaving detail drops the deep-link URL (replace, so Back cannot
     // resurrect the detail view) before restoring the previous view. The
@@ -179,12 +195,18 @@ const CollegeMain = ({ checkSession }) => {
     if (projid) {
       navigate("/clgmain", { replace: true });
     }
+    // Search results always go home: stacking searches would make "Back"
+    // land on an older search instead of the dashboard (issue #145).
+    if (display === 1) {
+      goDashboard();
+      return;
+    }
     try {
       const len = stack.length;
       if (len < 2) {
         // Defensive: killpage is only reachable from a pushed detail view,
         // but a double-click on an empty stack must never index [-1].
-        goDisplay(0);
+        goDashboard();
         return;
       }
       if (stack[len - 2][0] === 0) {
@@ -303,17 +325,7 @@ const CollegeMain = ({ checkSession }) => {
       openUpload();
       return;
     }
-    if (projid) {
-      navigate("/clgmain", { replace: true });
-    }
-    // A pending search must not land after the reset (cancel, not just
-    // abort: an already-resolved response must also fail the generation check).
-    cancelSearch();
-    setSearchterm("");
-    setSugesstions([]);
-    setSendDataToStudent(null);
-    setstack([[0, receivedData.sort_by, receivedData.order, selectedYear]]);
-    goDisplay(0);
+    goDashboard();
   };
 
   const collegeName = collegedetail?.college_name || "College dashboard";
@@ -452,7 +464,7 @@ const CollegeMain = ({ checkSession }) => {
           />
         )}
         {display === 1 && (
-          <DomainClick handleclick={handleclick} handlebackClick={killpage} suggestions={suggestions} />
+          <DomainClick handleclick={handleclick} handlebackClick={killpage} handlebackDashboard={goDashboard} suggestions={suggestions} />
         )}
         {display === 2 && (
           <Collegeprojectportfolio studata={sendDataToStudent} dis={killpage} handlestuclick={handlestuclick} />

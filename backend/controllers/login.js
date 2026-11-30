@@ -34,6 +34,11 @@ const escapeRegExp = (s) =>
 // full https:// origin in split deployments so CORS + email links work.
 const APP_URL = FRONTEND_URL || 'https://schedio-coral.vercel.app';
 
+// Cost factor for new bcrypt hashes. Raised from the legacy 8: cost-8
+// hashes are cheap to crack once harvested, so new passwords hash slower and
+// successful logins transparently upgrade old hashes (see signin below).
+const BCRYPT_COST_ROUNDS = 12;
+
 // Sign-in attempts are rate limited to blunt credential stuffing: per-account
 // (targeted attacks, including from botnets) and per-IP (single-source
 // floods). Buckets share the TTL-indexed collection from rateLimit.js and
@@ -46,10 +51,10 @@ const SIGNIN_ACCOUNT_LIMIT_MAX = 10;
 const SIGNIN_ACCOUNT_LIMIT_WINDOW_MS = 60 * 1000;
 const SIGNIN_IP_LIMIT_MAX = 60;
 const SIGNIN_IP_LIMIT_WINDOW_MS = 60 * 1000;
-// Precomputed bcrypt hash (cost 8, like real password hashes) used only to
-// equalize timing for unknown emails: without a dummy compare, unknown users
-// fail fast and registered emails stay enumerable by response time.
-const UNKNOWN_USER_HASH = '$2b$08$qE2IA77MrIY5crUjb0ViGevz/QGFQvYqd2WtQh2.qJYocZeS1FhqK';
+// Precomputed bcrypt hash (current cost, like real password hashes) used only
+// to equalize timing for unknown emails: without a dummy compare, unknown
+// users fail fast and registered emails stay enumerable by response time.
+const UNKNOWN_USER_HASH = '$2b$12$jUSGLfJT3p.rxoN6Gh3hdeXopKsE3Y8KPXXRIJ1sfVeu2hGncDW5S';
 
 // Verify a signup/reset JWT and return the email it was issued for.
 // All password-setting endpoints must derive `mail` from here, never from
@@ -126,7 +131,7 @@ const signup_college = async (req, res) => {
     const CollegeName = req.body.serverCollegeName;
     try {
         // Find the document based on the provided college name
-        const result = await college.findOne({ college_name: CollegeName });
+        const result = await college.findOne({ college_name: CollegeName }).select('+password');
         if (!result) {
             return res.status(404).json({ error: 'College not found' });
         }
@@ -361,9 +366,11 @@ const hrsignup = async (req, res) => {
 //LOGIN
 const signin = async (req, res) => {
     async function checkStudent(mail) {
-        const Students = await Student.find({ email_address: mail });
-        const result = await college.find({ email_address: mail });
-        const recruiters = await recruiter.find({ email_address: mail });
+        // Password hashes are select:false by default: opt in explicitly,
+        // since this is the one place the plaintext-equivalent is needed.
+        const Students = await Student.find({ email_address: mail }).select('+password');
+        const result = await college.find({ email_address: mail }).select('+password');
+        const recruiters = await recruiter.find({ email_address: mail }).select('+password');
         if (Students.length !== 0) {
             return [Students[0].password, 0];
         }
@@ -412,6 +419,22 @@ const signin = async (req, res) => {
         }
         if (!result) {
             return res.status(401).json({ message: 'Invalid email or password' });
+        }
+        // Transparently upgrade legacy cost-8 hashes: the plaintext is
+        // available here and never again. Failures only skip the upgrade.
+        try {
+            if (bcrypt.getRounds(userPassword[0]) < BCRYPT_COST_ROUNDS) {
+                const upgraded = await new Promise((resolve, reject) => {
+                    bcrypt.hash(password, BCRYPT_COST_ROUNDS, (err, hash) =>
+                        err ? reject(err) : resolve(hash)
+                    );
+                });
+                const model =
+                    userPassword[1] === 0 ? Student : userPassword[1] === 1 ? college : recruiter;
+                await model.updateOne({ email_address: username }, { $set: { password: upgraded } });
+            }
+        } catch (upgradeError) {
+            console.error('Password rehash failed:', upgradeError.message);
         }
         const colleges = userPassword[1] === 1 ? await college.findOne({ email_address: username }) : null;
         try {
@@ -465,7 +488,7 @@ const mailpass = async (req, res) => {
     if (password !== cpassword) {
         res.json({ message: 'Passwords are not same' });
     } else {
-        bcrypt.hash(password, 8, async (err, hash) => {
+        bcrypt.hash(password, BCRYPT_COST_ROUNDS, async (err, hash) => {
             req.session.loggedInemail = mail;
             req.session.typeofuser = 1;
             req.session.status = 1;
@@ -499,7 +522,7 @@ const newuser = async (req, res) => {
     } else if (recruiters.length !== 0) {
         res.json({ message: 'Username Taken' });
     } else {
-        bcrypt.hash(password, 8, (err, hash) => {
+        bcrypt.hash(password, BCRYPT_COST_ROUNDS, (err, hash) => {
             req.session.loggedInemail = mail;
             req.session.typeofuser = 0;
             req.session.status = 0;
@@ -531,7 +554,7 @@ const newhr = async (req, res) => {
     } else if (recruiters.length !== 0) {
         res.json({ message: 'Username Taken' });
     } else {
-        bcrypt.hash(password, 8, (err, hash) => {
+        bcrypt.hash(password, BCRYPT_COST_ROUNDS, (err, hash) => {
             req.session.loggedInemail = mail;
             req.session.typeofuser = 2;
             req.session.status = 0;
@@ -658,7 +681,7 @@ const newp = async (req, res) => {
         if (!user) {
             return res.json({ message: 'User does not exist' });
         }
-        bcrypt.hash(password, 8, async (err, hash) => {
+        bcrypt.hash(password, BCRYPT_COST_ROUNDS, async (err, hash) => {
             user.password = hash;
             await user.save();
             res.json({ message: 'success' });

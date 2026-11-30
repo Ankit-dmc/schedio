@@ -19,6 +19,16 @@ function initialsOf(name = "") {
 }
 
 export default function ProjectCard({ projinfo, onOpen, onLike, liked = false }) {
+  // Hooks must run unconditionally on every render, including when there is
+  // nothing to show yet — the early return below comes after all of them.
+  const [coverFailed, setCoverFailed] = React.useState(false);
+  // Share-button feedback: idle | copied | failed. No toast system exists in
+  // this repo, so the button itself flips to a transient confirmation.
+  const [shareState, setShareState] = React.useState("idle");
+  const shareTimer = React.useRef(null);
+  React.useEffect(() => () => {
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+  }, []);
   if (!projinfo) return null;
   const info = projinfo;
   const cover = info.photo
@@ -31,15 +41,7 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
     : info.commentCount ?? 0;
   const college = info.College || info.college || "";
   const date = info.Date ? new Date(info.Date).toLocaleDateString() : "";
-  const [coverFailed, setCoverFailed] = React.useState(false);
   const showCover = cover && !coverFailed;
-  // Share-button feedback: idle | copied | failed. No toast system exists in
-  // this repo, so the button itself flips to a transient confirmation.
-  const [shareState, setShareState] = React.useState("idle");
-  const shareTimer = React.useRef(null);
-  React.useEffect(() => () => {
-    if (shareTimer.current) clearTimeout(shareTimer.current);
-  }, []);
   const flashShareState = (state) => {
     setShareState(state);
     if (shareTimer.current) clearTimeout(shareTimer.current);
@@ -52,10 +54,14 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
     textArea.style.position = "fixed";
     textArea.style.opacity = "0";
     document.body.appendChild(textArea);
-    textArea.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(textArea);
-    if (!ok) throw new Error("legacy copy failed");
+    try {
+      textArea.select();
+      if (!document.execCommand("copy")) {
+        throw new Error("legacy copy failed");
+      }
+    } finally {
+      document.body.removeChild(textArea);
+    }
   };
   const handleShare = async (e) => {
     e.stopPropagation();
@@ -65,23 +71,26 @@ export default function ProjectCard({ projinfo, onOpen, onLike, liked = false })
       return;
     }
     const url = `${window.location.origin}/main/${id}`;
+    // Single attempt per path: the async clipboard gets one legacy fallback
+    // on failure; when the async API is absent there is only the one legacy
+    // attempt (no double execCommand/focus steal for the same click).
+    const hasAsyncClipboard = !!(
+      navigator.clipboard && navigator.clipboard.writeText
+    );
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(url);
+      if (hasAsyncClipboard) {
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch (asyncError) {
+          copyLegacy(url);
+        }
       } else {
         copyLegacy(url);
       }
       flashShareState("copied");
     } catch (error) {
-      // Async clipboard unavailable/denied (e.g. insecure context,
-      // permissions): fall back to the legacy execCommand path once.
-      try {
-        copyLegacy(url);
-        flashShareState("copied");
-      } catch (fallbackError) {
-        console.error("Copy failed:", fallbackError);
-        flashShareState("failed");
-      }
+      console.error("Copy failed:", error);
+      flashShareState("failed");
     }
   };
 

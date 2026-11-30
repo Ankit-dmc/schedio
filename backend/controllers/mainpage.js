@@ -10,6 +10,18 @@ const {
   skills,
 } = require("../settings/env.js");
 const { ObjectId } = require("mongodb");
+const { createRateLimiter } = require("../rateLimit.js");
+// Per-user rate limits for social write endpoints (issue #152). Buckets are
+// per account (not global), returning 429 with Retry-After past the cap and
+// 503 while the store is unreachable (writes need MongoDB anyway, so nothing
+// is lost by failing closed). Generous caps: no legitimate use approaches
+// them; bots do.
+const writeLimiter = createRateLimiter({
+  getDb: () => (mongoose.connection && mongoose.connection.db) || null,
+});
+const COMMENT_RATE_LIMIT = { max: 20, windowMs: 60 * 1000 };
+const LIKE_RATE_LIMIT = { max: 30, windowMs: 60 * 1000 };
+const BOOKMARK_RATE_LIMIT = { max: 30, windowMs: 60 * 1000 };
 const conn = mongoose.createConnection(url);
 let gfs;
 conn.once("open", () => {
@@ -245,7 +257,13 @@ const fetchprojdata = async (req, res) => {
 //add bookmark
 const addbookmark = async (req, res) => {
   try {
-    const mail = req.session.loggedInemail;
+    const mail = req.session ? req.session.loggedInemail : undefined;
+    if (!mail) {
+      return res.status(401).json({ error: "Sign-in required" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, `bookmark:${mail}`, BOOKMARK_RATE_LIMIT.max, BOOKMARK_RATE_LIMIT.windowMs))) {
+      return;
+    }
     const id = req.body.data;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid id" });
@@ -270,7 +288,13 @@ const addbookmark = async (req, res) => {
 //remove bookmark
 const removebookmark = async (req, res) => {
   try {
-    const mail = req.session.loggedInemail;
+    const mail = req.session ? req.session.loggedInemail : undefined;
+    if (!mail) {
+      return res.status(401).json({ error: "Sign-in required" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, `bookmark:${mail}`, BOOKMARK_RATE_LIMIT.max, BOOKMARK_RATE_LIMIT.windowMs))) {
+      return;
+    }
     const id = req.body.data;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid id" });
@@ -451,9 +475,15 @@ const getprojectdata = async (req, res) => {
 const addcomment = async (req, res) => {
   try {
     const { projid, commentdata } = req.body;
-    const mail = req.session.loggedInemail;
+    const mail = req.session ? req.session.loggedInemail : undefined;
+    if (!mail) {
+      return res.status(401).json({ error: "Sign-in required" });
+    }
     if (!ObjectId.isValid(projid) || !commentdata) {
       return res.status(400).json({ error: "Invalid comment request" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, `comment:${mail}`, COMMENT_RATE_LIMIT.max, COMMENT_RATE_LIMIT.windowMs))) {
+      return;
     }
     const date = new Date();
     const projId = new mongoose.Types.ObjectId(projid);
@@ -521,7 +551,15 @@ const getSessionCommenter = async (req) => {
 const deletecomment = async (req, res) => {
   try {
     const { index, id } = req.body;
-
+    // Authenticate before any DB work (the key itself needs no lookup), then
+    // rate-limit: throttled callers must not even reach the user lookup.
+    const mail = req.session ? req.session.loggedInemail : undefined;
+    if (!mail) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, `comment:${mail}`, COMMENT_RATE_LIMIT.max, COMMENT_RATE_LIMIT.windowMs))) {
+      return;
+    }
     // Deletion is a destructive write: fail closed without a signed-in user.
     const commenter = await getSessionCommenter(req);
     if (commenter.error) {
@@ -614,6 +652,9 @@ const addlike = async (req, res) => {
     if (!mail) {
       return res.status(401).json({ error: "Sign-in required" });
     }
+    if (!(await writeLimiter.enforceRateLimit(res, `like:${mail}`, LIKE_RATE_LIMIT.max, LIKE_RATE_LIMIT.windowMs))) {
+      return;
+    }
     const id = req.body.data;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid id" });
@@ -679,6 +720,9 @@ const removelike = async (req, res) => {
     const mail = req.session ? req.session.loggedInemail : undefined;
     if (!mail) {
       return res.status(401).json({ error: "Sign-in required" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, `like:${mail}`, LIKE_RATE_LIMIT.max, LIKE_RATE_LIMIT.windowMs))) {
+      return;
     }
     const id = req.body.data;
     if (!ObjectId.isValid(id)) {

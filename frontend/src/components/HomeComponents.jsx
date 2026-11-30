@@ -417,7 +417,7 @@ export default function HomeComponents({ checkSession }) {
             <Button size="sm" onClick={() => { setLinkError(false); handleprojectprofile(); }} className="rounded-full">
               Try again
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("/", { replace: true })} className="rounded-full">
+            <Button variant="outline" size="sm" onClick={() => navigate("/main", { replace: true })} className="rounded-full">
               Go home
             </Button>
           </div>

@@ -356,7 +356,7 @@ export default function HomeComponents({ checkSession }) {
             <Button
               variant="secondary"
               onClick={() => handleNavKey("my-project")}
-              className="border-0 bg-white text-sm text-foreground hover:bg-white/90"
+              className="border-0 bg-white text-sm text-indigo-700 hover:bg-white/90"
             >
               <Upload className="h-4 w-4" />
               My projects

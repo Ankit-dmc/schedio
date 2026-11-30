@@ -610,13 +610,31 @@ const addlike = async (req, res) => {
       return res.json("success");
     }
     try {
-      await projects.updateOne({ _id: oid }, { $inc: { Likes: 1 } });
+      const counter = await projects.updateOne({ _id: oid }, { $inc: { Likes: 1 } });
+      if (counter.matchedCount === 0) {
+        // The project vanished between the findOne and the update: undo the
+        // user change (otherwise the likes entry becomes an orphan that
+        // removelike can never clean, since it 404s before its own $pull).
+        await Student.updateOne(
+          { email_address: mail },
+          { $pull: { likes: oid } }
+        ).catch((rollbackError) => {
+          console.error("Failed to roll back like after project vanished:", rollbackError.message);
+        });
+        return res.status(404).json({ error: "Project not found" });
+      }
     } catch (counterError) {
       // Roll the like back so a retry starts clean instead of double-counting.
+      // A rollback failure is logged, not swallowed; the 500 below tells the
+      // caller the like did not go through. Residual risk (accepted): a
+      // process crash between the two writes leaves the likes list
+      // authoritative and the denormalized counter off by one.
       await Student.updateOne(
         { email_address: mail },
         { $pull: { likes: oid } }
-      ).catch(() => {});
+      ).catch((rollbackError) => {
+        console.error("Failed to roll back like:", rollbackError.message);
+      });
       throw counterError;
     }
     res.json("success");
@@ -658,7 +676,7 @@ const removelike = async (req, res) => {
     }
     try {
       // Atomic decrement clamped at zero.
-      await projects.updateOne({ _id: oid }, [
+      const counter = await projects.updateOne({ _id: oid }, [
         {
           $set: {
             Likes: {
@@ -667,12 +685,29 @@ const removelike = async (req, res) => {
           },
         },
       ]);
+      if (counter.matchedCount === 0) {
+        // The project vanished between the findOne and the update: undo the
+        // user change so the unlike can be retried cleanly.
+        await Student.updateOne(
+          { email_address: mail },
+          { $addToSet: { likes: oid } }
+        ).catch((rollbackError) => {
+          console.error("Failed to roll back unlike after project vanished:", rollbackError.message);
+        });
+        return res.status(404).json({ error: "Project not found" });
+      }
     } catch (counterError) {
       // Roll the unlike back so a retry starts clean instead of double-counting.
+      // A rollback failure is logged, not swallowed; the 500 below tells the
+      // caller the unlike did not go through. Residual risk (accepted): a
+      // process crash between the two writes leaves the likes list
+      // authoritative and the denormalized counter off by one.
       await Student.updateOne(
         { email_address: mail },
         { $addToSet: { likes: oid } }
-      ).catch(() => {});
+      ).catch((rollbackError) => {
+        console.error("Failed to roll back unlike:", rollbackError.message);
+      });
       throw counterError;
     }
     res.json("success");

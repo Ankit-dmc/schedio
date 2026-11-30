@@ -37,7 +37,7 @@ export default function App() {
   useEffect(() => {
     checkSession();
   }, []);
-  const checkSession = async () => {
+  const checkSession = async (attempt = 0) => {
     try {
       const response = await axios.get(
         `${BACKEND_URL}/en/checkSessionEndpoint`,
@@ -48,6 +48,18 @@ export default function App() {
         setUserData(null);
       }
     } catch (error) {
+      // Retry transient failures (503 store outage / network) a few times
+      // before falling back to signed-out: a single failed boot check must
+      // not strand logged-in users on the landing page. Clean "no session"
+      // responses are 200s and never reach here.
+      const retryable =
+        !error.response || error.response.status === 503;
+      if (retryable && attempt < 3) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, 1500 * (attempt + 1))
+        );
+        return checkSession(attempt + 1);
+      }
       console.error("Error checking session:", error);
       setUserData(null);
     } finally {

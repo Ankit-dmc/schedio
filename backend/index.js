@@ -118,25 +118,79 @@ const store = new MongoDBStore({
   uri: url,
   collection: "mySessions",
 });
+// The store library rewrites the session document on every save, and with
+// rolling sessions `resave: true` requests a save on every response —
+// necessary, because express-session's change hash ignores the cookie: with
+// resave:false an unmodified (but active) session is NEVER rewritten, so the
+// store document keeps the expiry from login and Mongo's TTL index deletes it
+// after 6h even while the sliding cookie is still valid (silent logout that
+// only a re-login fixes). Throttle the rewrite instead: persist when the
+// session payload changed (login/logout writes always go through immediately)
+// and otherwise at most once per SESSION_WRITE_WINDOW_MS. Doc expiry then
+// lags the 6h sliding cookie by at most that window, so active sessions
+// cannot expire early — while idle pollers stop hammering the store every
+// 10s. Per-process map (serverless instances throttle independently);
+// capped with stale-first eviction.
+const SESSION_WRITE_WINDOW_MS = 60 * 60 * 1000;
+const MAX_TRACKED_SESSIONS = 20000;
+const lastSessionWrite = new Map();
+const originalStoreSet = store.set.bind(store);
+store.set = (sid, sess, callback) => {
+  const done = callback || (() => {});
+  let fingerprint = null;
+  try {
+    // Session payload only: cookie.expires slides on every response, so it
+    // is excluded (session data keys in this app never use "expires").
+    fingerprint = JSON.stringify(sess, (key, value) =>
+      key === "expires" ? undefined : value
+    );
+  } catch (err) {
+    fingerprint = null;
+  }
+  const now = Date.now();
+  const prev = lastSessionWrite.get(sid);
+  if (
+    fingerprint !== null &&
+    prev &&
+    prev.body === fingerprint &&
+    now - prev.at < SESSION_WRITE_WINDOW_MS
+  ) {
+    return process.nextTick(() => done(null));
+  }
+  originalStoreSet(sid, sess, (err) => {
+    if (!err) {
+      if (lastSessionWrite.size >= MAX_TRACKED_SESSIONS) {
+        for (const [key, value] of lastSessionWrite) {
+          if (now - value.at > SESSION_WRITE_WINDOW_MS) {
+            lastSessionWrite.delete(key);
+          }
+        }
+        while (lastSessionWrite.size >= MAX_TRACKED_SESSIONS) {
+          lastSessionWrite.delete(lastSessionWrite.keys().next().value);
+        }
+      }
+      lastSessionWrite.set(sid, { body: fingerprint, at: Date.now() });
+    }
+    done(err);
+  });
+};
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
 // Session store failures (transient MongoDB hiccups) used to fall through to
 // Express's default 500 HTML page with nothing in the logs, while the 10s
-// client pollers kept hammering the store. Trap store errors here: fail with
-// a retryable 503 JSON and a stable log line that 5xx alerting can watch.
-// (touchAfter below also cuts the write rate: with rolling sessions every
-// response otherwise rewrites the session doc, so each poller is a constant
-// write stream against the store.)
+// client pollers kept hammering the store. Trap store errors here: read-path
+// (store.get) failures fail with a retryable 503 JSON before headers are
+// sent. Write-path (store.set) failures surface after headers flush, so they
+// can only be logged — the log line below is the alert hook for both paths.
+// Authenticated frontend pollers treat non-zero/failed responses as transient
+// (no logout) and retry.
 const sessionMiddleware = session({
     secret: SESSION_KEY,
-    resave: false,
+    resave: true,
     saveUninitialized: false,
     rolling: true,
     store: store,
-    // Rewrite the session doc at most hourly: the 6h sliding cookie keeps
-    // clients alive, while pollers stop rewriting on every request.
-    touchAfter: 60 * 60,
     cookie: {
       maxAge: 6 * 60 * 60 * 1000, //6 hours
       // Production may serve the SPA cross-origin (split topology), where
@@ -148,16 +202,30 @@ const sessionMiddleware = session({
     },
   });
 app.use((req, res, next) => {
-  sessionMiddleware(req, res, (err) => {
-    if (err) {
-      console.error("Session store error:", err && err.message);
-      if (!res.headersSent) {
-        return res.status(503).json({ error: "Session unavailable, please retry" });
+  // Synchronous guard: if the store never connected (e.g. total MongoDB
+  // outage since boot), store.get throws instead of calling back. Without
+  // this the throw bypasses the callback below and becomes a default 500.
+  let threw = null;
+  try {
+    sessionMiddleware(req, res, (err) => {
+      if (err) {
+        console.error("Session store error:", err && err.message);
+        if (!res.headersSent) {
+          return res.status(503).json({ error: "Session unavailable, please retry" });
+        }
+        return;
       }
-      return;
+      next();
+    });
+  } catch (err) {
+    threw = err;
+  }
+  if (threw) {
+    console.error("Session store error:", threw && threw.message);
+    if (!res.headersSent) {
+      return res.status(503).json({ error: "Session unavailable, please retry" });
     }
-    next();
-  });
+  }
 });
 
 app.get("/", (req, res) => {

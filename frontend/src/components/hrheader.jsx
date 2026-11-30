@@ -86,7 +86,7 @@ export default function Header({ takedata, toggleDashboard1, handlehrdetail, tog
           <ThemeToggle />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Recruiter account" className="rounded-full">
+              <Button variant="ghost" size="icon" aria-label="Account" className="rounded-full">
                 <Avatar className="h-8 w-8 ring-2 ring-primary/20">
                   <AvatarFallback className="bg-brand-gradient text-xs font-bold text-white">
                     <User className="h-4 w-4" />
@@ -95,7 +95,7 @@ export default function Header({ takedata, toggleDashboard1, handlehrdetail, tog
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52 rounded-xl">
-              <DropdownMenuLabel>Recruiter workspace</DropdownMenuLabel>
+              <DropdownMenuLabel>Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => {

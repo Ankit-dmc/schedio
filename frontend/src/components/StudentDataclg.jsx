@@ -26,7 +26,14 @@ import NothingHere from "./nothinghere";
 import { BACKEND_URL } from "../lib/backend";
 
 export default function StudentDataclg({ dis, handleclick, ...props }) {
-  const projid = props.studata;
+  // Accept either a raw id string or a whole student object (team lists use
+  // `{ id }`, students elsewhere use `_id`). A missing id means "not loaded
+  // yet" (loading state); a present but malformed id is a real error
+  // (explicit error UI, no doomed request).
+  const rawId = props.studata;
+  const hasId = rawId !== null && rawId !== undefined;
+  const projid = hasId && typeof rawId === "object" ? (rawId._id ?? rawId.id) : rawId;
+  const isValidId = typeof projid === "string" && /^[0-9a-fA-F]{24}$/.test(projid);
   const [showCopyMessage, setShowCopyMessage] = useState(false);
   const exit = () => dis();
 
@@ -45,19 +52,50 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
   const [studata, setstudata] = useState("null");
   const [projects, setprojects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  // Settles the first fetch: while loading, the loading UI shows instead of
+  // the half-empty profile, and a failed fetch (404/500) transitions to the
+  // error UI instead of skeletons forever or a fake empty profile.
+  const [fetchState, setFetchState] = useState("loading");
+  const [projectsError, setProjectsError] = useState(false);
+  // Reset per-student state when the id changes (render phase, so the commit
+  // never paints the previous student's profile or projects while the new
+  // fetch is in flight).
+  const [lastProjid, setLastProjid] = useState(projid);
+  if (projid !== lastProjid) {
+    setLastProjid(projid);
+    setFetchState("loading");
+    setstudata("null");
+    setprojects([]);
+    setProjectsError(false);
+    setLoadingProjects(true);
+  }
 
   useEffect(() => {
+    if (!isValidId) {
+      return;
+    }
+    setFetchState("loading");
     const fetchData = async () => {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/getstudendata`,
-        { data: projid }
-      );
-      setstudata(response.data);
+      try {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/getstudendata`,
+          { data: projid }
+        );
+        setstudata(response.data);
+        setFetchState("ready");
+      } catch (error) {
+        console.error("Failed to load student:", error);
+        setFetchState("error");
+      }
     };
     fetchData();
-  }, [projid]);
+  }, [projid, isValidId]);
 
   useEffect(() => {
+    // No student loaded yet (or id invalid): nothing to fetch projects for.
+    if (!isValidId || !studata || studata === "null") {
+      return;
+    }
     const fetchprojdata = async () => {
       try {
         const response = await axios.post(
@@ -65,20 +103,62 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
           { data: studata.projects }
         );
         setprojects(response.data);
+        setProjectsError(false);
       } catch (error) {
         setprojects([]);
+        setProjectsError(true);
       } finally {
         setLoadingProjects(false);
       }
     };
     fetchprojdata();
-  }, [studata]);
+  }, [studata, isValidId]);
 
   const photoUrl = studata?.photo
     ? `${BACKEND_URL}/en/image/${studata.photo}`
     : undefined;
 
   const loaded = studata && studata !== "null";
+
+  if (!hasId || (isValidId && fetchState === "loading")) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="Student"
+          title="Student profile"
+          description="Loading student…"
+        />
+        <Card className="overflow-hidden rounded-2xl">
+          <CardContent className="space-y-3 pt-6">
+            <Skeleton className="aspect-video w-full rounded-lg" />
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-4 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!isValidId || fetchState === "error") {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="Student"
+          title="Profile unavailable"
+          description="This profile could not be loaded. The link may be invalid or the student may no longer exist."
+          actions={
+            <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
+              <ArrowLeft className="h-4 w-4" /> Go back
+            </Button>
+          }
+        />
+        <NothingHere
+          title="Could not load this profile"
+          description="Check the link and try again, or pick another student from the list."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -239,6 +319,8 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
               </div>
             ))}
           </div>
+        ) : projectsError ? (
+          <NothingHere title="Could not load projects" description="Check your connection and try again." />
         ) : projects.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((project, index) => (

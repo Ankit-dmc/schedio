@@ -18,6 +18,7 @@ import { Badge } from "./ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
 import { Separator } from "./ui/separator";
 import { EmptyState } from "./ui/empty-state";
+import { Skeleton } from "./ui/skeleton";
 import { BACKEND_URL } from "../lib/backend";
 
 export default function StudentData({
@@ -27,7 +28,14 @@ export default function StudentData({
   openproject,
   ...props
 }) {
-  const projid = props.studata;
+  // Accept either a raw id string or a whole student object (team lists use
+  // `{ id }`, students elsewhere use `_id`). Validate before fetching: a
+  // missing id means "not loaded yet" (loading state), while a present but
+  // malformed id is a real error (explicit error UI, no doomed request).
+  const rawId = props.studata;
+  const hasId = rawId !== null && rawId !== undefined;
+  const projid = hasId && typeof rawId === "object" ? (rawId._id ?? rawId.id) : rawId;
+  const isValidId = typeof projid === "string" && /^[0-9a-fA-F]{24}$/.test(projid);
   const [bookmark, setbookmark] = useState(0);
   const [showCopyMessage, setShowCopyMessage] = useState(false);
 
@@ -54,61 +62,118 @@ export default function StudentData({
     }
   };
   const togglebookmark = async () => {
-    if (bookmark === 1) {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/removebookmark`,
-        { data: projid }
-      );
-      if (response.data === "success") {
-        setbookmark(0);
+    if (!isValidId) {
+      return;
+    }
+    try {
+      if (bookmark === 1) {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/removebookmark`,
+          { data: projid }
+        );
+        if (response.data === "success") {
+          setbookmark(0);
+        }
+      } else {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/addbookmark`,
+          { data: projid }
+        );
+        if (response.data === "success") {
+          setbookmark(1);
+        }
       }
-    } else {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/addbookmark`,
-        { data: projid }
-      );
-      if (response.data === "success") {
-        setbookmark(1);
-      }
+    } catch (error) {
+      console.error("Failed to update bookmark:", error);
     }
   };
 
   useEffect(() => {
+    if (!isValidId) {
+      return;
+    }
     const checkbookmark = async () => {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/checkbookmark`,
-        { data: projid }
-      );
-      setbookmark(response.data);
+      try {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/checkbookmark`,
+          { data: projid }
+        );
+        setbookmark(response.data);
+      } catch (error) {
+        console.error("Failed to check bookmark:", error);
+      }
     };
     checkbookmark();
-  }, [projid]);
+  }, [projid, isValidId]);
 
   const [studata, setstudata] = useState("null");
   const [projects, setprojects] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(true);
+  // Settles the first fetch: "loading" until it succeeds or fails. Without
+  // this the view renders fallback text ("Student", zero counts, "No
+  // projects") as if it were a real — possibly empty — profile.
+  const [fetchState, setFetchState] = useState("loading");
+  const [projectsError, setProjectsError] = useState(false);
+  // Reset per-student state when the id changes (render phase, so the commit
+  // never paints the previous student's profile, projects, or bookmark state
+  // while the new fetch is in flight).
+  const [lastProjid, setLastProjid] = useState(projid);
+  if (projid !== lastProjid) {
+    setLastProjid(projid);
+    setFetchState("loading");
+    setstudata("null");
+    setprojects([]);
+    setbookmark(0);
+    setProjectsError(false);
+    setLoadingProjects(true);
+  }
 
   useEffect(() => {
+    if (!isValidId) {
+      return;
+    }
+    setFetchState("loading");
     const fetchData = async () => {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/getstudendata`,
-        { data: projid }
-      );
-      setstudata(response.data);
+      try {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/getstudendata`,
+          { data: projid }
+        );
+        setstudata(response.data);
+        setFetchState("ready");
+      } catch (error) {
+        console.error("Failed to load student:", error);
+        setFetchState("error");
+      }
     };
 
     fetchData();
-  }, [projid]);
+  }, [projid, isValidId]);
 
   useEffect(() => {
+    // No student loaded yet (or id invalid): nothing to fetch projects for.
+    // This also skips the initial fire with the "null" placeholder.
+    if (!isValidId || !studata || studata === "null") {
+      return;
+    }
     const fetchprojdata = async () => {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/fetchprojdata`,
-        { data: studata.projects }
-      );
-      setprojects(response.data);
+      setLoadingProjects(true);
+      try {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/fetchprojdata`,
+          { data: studata.projects }
+        );
+        setprojects(response.data);
+        setProjectsError(false);
+      } catch (error) {
+        console.error("Failed to load projects:", error);
+        setProjectsError(true);
+      } finally {
+        setLoadingProjects(false);
+      }
     };
     fetchprojdata();
-  }, [studata]);
+  }, [studata, isValidId]);
 
   const photo = studata?.photo
     ? `${BACKEND_URL}/en/image/${studata.photo}`
@@ -123,6 +188,53 @@ export default function StudentData({
     { icon: Compass, label: "Domains", value: domains.length },
     { icon: Layers, label: "Skills", value: skillList.length },
   ];
+
+  if (!hasId || (isValidId && fetchState === "loading")) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Student profile"
+          title="Loading…"
+          description="Fetching student profile…"
+        />
+        <Card className="overflow-hidden rounded-2xl">
+          <CardContent className="space-y-3 pt-6">
+            <Skeleton className="aspect-video w-full rounded-lg" />
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-4 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!isValidId || fetchState === "error") {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Student profile"
+          title="Profile unavailable"
+          description="This profile could not be loaded. The link may be invalid or the student may no longer exist."
+          actions={
+            <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
+              <ArrowLeft className="h-4 w-4" />
+              Go back
+            </Button>
+          }
+        />
+        <EmptyState
+          title="Could not load this profile"
+          description="Check the link and try again, or pick another student from the list."
+          action={
+            <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
+              <ArrowLeft className="h-4 w-4" />
+              Back to list
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -268,7 +380,17 @@ export default function StudentData({
           Projects {projects.length > 0 ? `(${projects.length})` : ""}
         </h3>
         <Separator />
-        {projects.length > 0 ? (
+        {loadingProjects ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="space-y-2 rounded-xl border bg-card p-4">
+                <Skeleton className="aspect-video w-full rounded-lg" />
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ))}
+          </div>
+        ) : projects.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((project, index) => (
               <Card
@@ -303,6 +425,11 @@ export default function StudentData({
               </Card>
             ))}
           </div>
+        ) : projectsError ? (
+          <EmptyState
+            title="Couldn't load projects"
+            description="Check your connection and try again."
+          />
         ) : (
           <EmptyState
             title="No projects"

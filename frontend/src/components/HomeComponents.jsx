@@ -45,6 +45,7 @@ function displayToNav(display) {
   if (display === 1) return "my-project";
   if (display === 2) return "explore";
   if (display === 5) return "about";
+  if (display === 6) return "liked";
   return "home";
 }
 
@@ -74,6 +75,16 @@ export default function HomeComponents({ checkSession }) {
   };
 
   const handleNavKey = (key) => {
+    // The header stays visible from the project detail view (display 4),
+    // where the inner tab bar is hidden: leaving must reset the URL and the
+    // detail state like killpage does, or refresh/share/back would reopen
+    // the stale detail via the useEffect [projid].
+    if (display === 4 || sendDataToStudent) {
+      if (projid) {
+        navigate("/main");
+      }
+      setSendDataToStudent(null);
+    }
     if (key === "my-project") {
       handleOptionClick(1);
       handlestudentdetail();
@@ -119,6 +130,9 @@ export default function HomeComponents({ checkSession }) {
       console.error("Error fetching suggestions:", error);
     }
   };
+  // Liked projects get their own display value (6) sharing the suggestions
+  // renderer with search (3): sharing 3 made Liked highlight Home and made
+  // back-navigation unable to distinguish liked from search results.
   const handlelikeClick = async () => {
     try {
       const response = await axios.get(
@@ -126,8 +140,13 @@ export default function HomeComponents({ checkSession }) {
       );
       const data = response.data;
       setSugesstions(data);
-      setPrevdisplay(display);
-      setDisplay(3);
+      // Leaving detail (4): prevdisplay already points at the right place
+      // for a later back-nav — snapshotting the stale detail value would both
+      // corrupt it and lose to the useEffect [projid] reset below.
+      if (display !== 4) {
+        setPrevdisplay(display);
+      }
+      setDisplay(6);
     } catch (error) {
       console.error("Error fetching suggestions:", error);
     }
@@ -468,7 +487,7 @@ export default function HomeComponents({ checkSession }) {
           handleclick={handleclick}
         />
       )}
-      {display === 3 && (
+      {(display === 3 || display === 6) && (
         <DomainClick
           suggestions={suggestions}
           handlebackClick={handlebackClick}

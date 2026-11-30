@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   Plus,
   Search,
+  AlertTriangle,
 } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AppShell } from "./app-shell";
@@ -179,6 +180,7 @@ const CollegeMain = ({ checkSession }) => {
       navigate("/clgmain", { replace: true });
     }
     cancelSearch();
+    setLinkError(false);
     setSearchterm("");
     setSugesstions([]);
     setSendDataToStudent(null);
@@ -193,6 +195,9 @@ const CollegeMain = ({ checkSession }) => {
     // refetch must not orphan the detail entry (next Back would resurrect
     // it) nor leave the Back button dead.
     if (projid) {
+      // The view below is restored explicitly, so the [projid] effect must
+      // not reset it again on the way out.
+      skipProjReset.current = true;
       navigate("/clgmain", { replace: true });
     }
     // Search results always go home: stacking searches would make "Back"
@@ -255,22 +260,26 @@ const CollegeMain = ({ checkSession }) => {
     }
   };
 
+  // Transient deep-link validation failure (network/5xx). Unlike an invalid
+  // id, this is *unknown* — not "not found" — so the URL is kept for retry
+  // and an error banner with retry is shown instead of silently landing on
+  // the dashboard.
+  const [linkError, setLinkError] = useState(false);
   const fetchData = async () => {
     try {
       if (projid) {
+        setLinkError(false);
         const response = await axios.get(
           `${BACKEND_URL}/en/validateurl?projid=${projid}`
         );
-        if (response.data === 1) handleclick(projid);
-        else if (response.data === 2) handlestuclick(projid);
-        else navigate("/clgmain", { replace: true });
+        if (response.data === 1) { handleclick(projid); setLinkError(false); }
+        else if (response.data === 2) { handlestuclick(projid); setLinkError(false); }
+        else goDashboard();
       }
     } catch (error) {
       console.error("Error fetching data:", error);
-      // Same as an invalid id: do not leave the stale deep-link URL in
-      // history, or Back loops back into the same failed validation.
       if (projid) {
-        navigate("/clgmain", { replace: true });
+        setLinkError(true);
       }
     }
   };
@@ -284,8 +293,23 @@ const CollegeMain = ({ checkSession }) => {
     });
   };
 
+  // Distinguishes a killpage-driven URL cleanup (view already restored above)
+  // from a raw URL change (browser back/forward, pasted link): only the
+  // latter needs the stale detail view reset here.
+  const skipProjReset = useRef(false);
+
   useEffect(() => {
-    fetchData();
+    if (projid) {
+      fetchData();
+    } else {
+      const skip = skipProjReset.current;
+      skipProjReset.current = false;
+      if (!skip && (display === 2 || display === 3)) {
+        // Navigated off a deep link without killpage: clear the stale detail
+        // view instead of showing it under a clean URL.
+        goDashboard();
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projid]);
 
@@ -384,6 +408,22 @@ const CollegeMain = ({ checkSession }) => {
         }}
         wide
       >
+        {linkError && projid && (
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm sm:flex-row sm:items-center" role="alert">
+            <p className="flex min-w-0 flex-1 items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+              <span className="truncate">Couldn&apos;t open this link. Check your connection and try again.</span>
+            </p>
+            <div className="flex shrink-0 gap-2">
+              <Button size="sm" onClick={() => { setLinkError(false); fetchData(); }} className="rounded-full">
+                Try again
+              </Button>
+              <Button variant="outline" size="sm" onClick={goDashboard} className="rounded-full">
+                Go to dashboard
+              </Button>
+            </div>
+          </div>
+        )}
         {isProfileVisible && collegedetail?.college_name && (
           <div className="mb-4 flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 text-card-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">

@@ -11,6 +11,7 @@ import {
   Sparkles,
   TrendingUp,
   Building2,
+  AlertTriangle,
 } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AppShell } from "./app-shell";
@@ -210,23 +211,34 @@ function HRMAIN({ checkSession }) {
     setstack((prev) => [...prev, [4, data]]);
   };
 
+  // Transient deep-link validation failure (network/5xx). Unlike an invalid
+  // id, this is *unknown* — not "not found" — so the URL is kept for retry
+  // and an error banner with retry is shown instead of silently landing on
+  // the catalog.
+  const [linkError, setLinkError] = useState(false);
   const fetchData = async () => {
     try {
       if (projid) {
+        setLinkError(false);
         const response = await axios.get(`${BACKEND_URL}/en/validateurl?projid=${projid}`);
-        if (response.data === 1) openproject(projid);
-        else if (response.data === 2) openstuinfo(projid);
-        else navigate("/hrmain", { replace: true });
+        if (response.data === 1) { openproject(projid); setLinkError(false); }
+        else if (response.data === 2) { openstuinfo(projid); setLinkError(false); }
+        else {
+          // Invalid id: drop the dead URL and land on the dashboard like a
+          // fresh load, instead of leaving a stale address over detail state.
+          navigate("/hrmain", { replace: true });
+          setSendDataToStudent(null);
+          setstack([[0]]);
+          goDisplay(0);
+          setLinkError(false);
+        }
       } else {
         await fetchCatalog();
       }
     } catch (error) {
       console.error("Error fetching data:", error);
-      // Do not leave a stale deep-link URL in history: on validation failure
-      // the address bar would otherwise claim a detail view while showing the
-      // catalog (and Back would loop back into the same failure).
       if (projid) {
-        navigate("/hrmain", { replace: true });
+        setLinkError(true);
       }
     }
   };
@@ -313,7 +325,14 @@ function HRMAIN({ checkSession }) {
   }, [receivedData, currentPage]);
 
   useEffect(() => {
-    if (projid) fetchData();
+    if (projid) {
+      fetchData();
+    } else if (display === 1 || display === 4) {
+      // Navigated off a deep link outside killpage (e.g. browser Back):
+      // clear the stale detail view instead of showing it under a clean URL.
+      // (killpage sets a non-detail view itself, so this never fires for it.)
+      goDashboard();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projid]);
 
@@ -368,6 +387,20 @@ function HRMAIN({ checkSession }) {
   // same reason. (The Students item was removed — the students view only
   // exists as a detail page needing a student id, so a header button for it
   // would be decorative again.)
+  // Full reset to the dashboard view (used after dead links and from the
+  // error banner): replaces a stale deep-link URL, clears selection and
+  // back-stack, and clears any link error.
+  const goDashboard = () => {
+    if (projid) {
+      navigate("/hrmain", { replace: true });
+    }
+    cancelSearch();
+    setSendDataToStudent(null);
+    setstack([[0]]);
+    setLinkError(false);
+    goDisplay(0);
+  };
+
   const handleNavKey = (key) => {
     if (projid) {
       navigate("/hrmain", { replace: true });
@@ -375,6 +408,7 @@ function HRMAIN({ checkSession }) {
     // A pending request must not land after the navigation (cancel, not just
     // abort: an already-resolved response must also fail the generation check).
     cancelSearch();
+    setLinkError(false);
     if (key === "bookmarks") {
       ShowBookmarks();
     } else {
@@ -508,6 +542,22 @@ function HRMAIN({ checkSession }) {
         }}
         wide
       >
+        {linkError && projid && (
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm sm:flex-row sm:items-center" role="alert">
+            <p className="flex min-w-0 flex-1 items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+              <span className="truncate">Couldn&apos;t open this link. Check your connection and try again.</span>
+            </p>
+            <div className="flex shrink-0 gap-2">
+              <Button size="sm" onClick={() => { setLinkError(false); fetchData(); }} className="rounded-full">
+                Try again
+              </Button>
+              <Button variant="outline" size="sm" onClick={goDashboard} className="rounded-full">
+                Go to dashboard
+              </Button>
+            </div>
+          </div>
+        )}
         {isProfileVisible && hrdetails?.hr_name && (
           <div className="mb-4 flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">

@@ -58,7 +58,7 @@ function HRMAIN({ checkSession }) {
   const [hrdetails, setHrdetails] = useState([]);
   const [isSiderVisible, setIsSiderVisible] = useState(false);
   const [, setBodyGridColumn] = useState("span 2");
-  const [, setstack] = useState([[0]]);
+  const [stack, setstack] = useState([[0]]);
   const [query, setQuery] = useState("");
   const [searchType, setSearchType] = useState("Project Search");
   const [savedIds, setSavedIds] = useState([]);
@@ -167,8 +167,13 @@ function HRMAIN({ checkSession }) {
   const handlePreviousPage = () => { if (currentPage > 1) setCurrentPage((p) => p - 1); };
 
   const killpage = () => {
-    if (projid) navigate("/", { replace: true });
-    else { setDisplay(2); setSendDataToStudent(null); }
+    // Closing detail always lands on the Explore catalog with a clean URL:
+    // replace (not push through "/") so Back cannot resurrect the detail.
+    if (projid) {
+      navigate("/hrmain", { replace: true });
+    }
+    setDisplay(2);
+    setSendDataToStudent(null);
   };
 
   const ShowBookmarks = async () => {

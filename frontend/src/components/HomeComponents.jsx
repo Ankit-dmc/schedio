@@ -188,12 +188,16 @@ export default function HomeComponents({ checkSession }) {
     }
   };
   // "Back to dashboard" from results: deterministic return to the Discover
-  // feed with the query (and pill highlight) cleared, independent of the
-  // prevdisplay back-stack — there is always an escape, never a dead end.
+  // feed, independent of the prevdisplay back-stack — there is always an
+  // escape, never a dead end. Resets the stack (prevdisplay/optionclick) and
+  // the shared search state so later clears/back-navs cannot jump back to
+  // the stale tab.
   const handlebackDashboard = () => {
     setSearchterm("");
     setPill("All");
-    setDisplay(0);
+    setSugesstions([]);
+    setLikedError(false);
+    handleOptionClick(0);
   };
   const handleclick = (data) => {
     setPrevdisplay(display);

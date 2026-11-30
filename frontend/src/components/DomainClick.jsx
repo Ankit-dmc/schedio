@@ -55,7 +55,7 @@ export default function DomainClick({ suggestions, handlebackClick, handlebackDa
           title="Nothing here"
           description={liked ? "You have not liked any projects yet. Tap the heart on a project to save it here." : "No projects matched your search. Try a different keyword or clear the filters."}
           action={
-            <Button variant="outline" size="sm" onClick={handlebackClick} className="rounded-full">
+            <Button variant="outline" size="sm" onClick={handlebackDashboard || handlebackClick} className="rounded-full">
               <ArrowLeft className="h-4 w-4" /> Back to dashboard
             </Button>
           }

@@ -187,6 +187,18 @@ export default function HomeComponents({ checkSession }) {
       console.error("error occurred:", error);
     }
   };
+  // "Back to dashboard" from results: deterministic return to the Discover
+  // feed, independent of the prevdisplay back-stack — there is always an
+  // escape, never a dead end. Resets the stack (prevdisplay/optionclick) and
+  // the shared search state so later clears/back-navs cannot jump back to
+  // the stale tab.
+  const handlebackDashboard = () => {
+    setSearchterm("");
+    setPill("All");
+    setSugesstions([]);
+    setLikedError(false);
+    handleOptionClick(0);
+  };
   const handleclick = (data) => {
     setPrevdisplay(display);
     setDisplay(4);
@@ -535,6 +547,7 @@ export default function HomeComponents({ checkSession }) {
         <DomainClick
           suggestions={suggestions}
           handlebackClick={handlebackClick}
+          handlebackDashboard={handlebackDashboard}
           handleclick={handleclick}
           mode={display === 6 ? "liked" : "search"}
           loadError={display === 6 && likedError}

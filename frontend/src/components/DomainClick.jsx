@@ -6,7 +6,7 @@ import { PageHeader } from "./brand";
 import { EmptyState } from "./ui/empty-state";
 import ProjectCard from "./ProjectCard";
 
-export default function DomainClick({ suggestions, handlebackClick, handleclick, mode = "search", loadError = false, onRetry }) {
+export default function DomainClick({ suggestions, handlebackClick, handlebackDashboard, handleclick, mode = "search", loadError = false, onRetry }) {
   const list = suggestions || [];
   const liked = mode === "liked";
   const eyebrow = liked ? "Liked" : "Search";
@@ -43,7 +43,7 @@ export default function DomainClick({ suggestions, handlebackClick, handleclick,
                   Try again
                 </Button>
               )}
-              <Button variant="outline" size="sm" onClick={handlebackClick} className="rounded-full">
+              <Button variant="outline" size="sm" onClick={handlebackDashboard || handlebackClick} className="rounded-full">
                 <ArrowLeft className="h-4 w-4" /> Back to dashboard
               </Button>
             </div>
@@ -55,7 +55,7 @@ export default function DomainClick({ suggestions, handlebackClick, handleclick,
           title="Nothing here"
           description={liked ? "You have not liked any projects yet. Tap the heart on a project to save it here." : "No projects matched your search. Try a different keyword or clear the filters."}
           action={
-            <Button variant="outline" size="sm" onClick={handlebackClick} className="rounded-full">
+            <Button variant="outline" size="sm" onClick={handlebackDashboard || handlebackClick} className="rounded-full">
               <ArrowLeft className="h-4 w-4" /> Back to dashboard
             </Button>
           }

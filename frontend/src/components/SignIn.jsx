@@ -45,9 +45,12 @@ export default function SignIn({ setUserData }) {
                 );
             }
         } catch (error) {
-            // Authentication failures (401) and throttling (429/503) surface here.
+            // Authentication failures (401) use `message`; throttling (429/503)
+            // from the shared limiter uses `error`. Surface whichever the
+            // server sent so users are not told to check credentials when
+            // they are actually being throttled.
             setErrorMessage(
-                error.response?.data?.message || 'Login failed. Please check your credentials.'
+                error.response?.data?.message || error.response?.data?.error || 'Login failed. Please check your credentials.'
             );
         } finally {
             setLoading(false);

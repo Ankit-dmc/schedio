@@ -535,7 +535,7 @@ const addcomment = async (req, res) => {
 // because password-setup sessions have typeofuser=1 without loggedInCollege.
 const getSessionCommenter = async (req) => {
   const mail = req.session ? req.session.loggedInemail : undefined;
-  if (!mail) return { error: "Authentication required", status: 401 };
+  if (!mail) return { error: "Sign-in required", status: 401 };
 
   if (req.session.typeofuser === 0) {
     const stuinfo = await Student.findOne({ email_address: mail });
@@ -567,6 +567,12 @@ const deletecomment = async (req, res) => {
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid project id" });
     }
+    // Validate the index shape up front (no DB needed): a missing index
+    // would be coerced to 0 by splice and silently delete the first comment.
+    // Only the bounds-check against comments.length stays after the fetch.
+    if (typeof index !== "number" || !Number.isInteger(index)) {
+      return res.status(400).json({ error: "Invalid comment index" });
+    }
     if (!(await writeLimiter.enforceRateLimit(res, rateLimitKey("comment-del", mail), COMMENT_RATE_LIMIT.max, COMMENT_RATE_LIMIT.windowMs))) {
       return;
     }
@@ -580,10 +586,9 @@ const deletecomment = async (req, res) => {
       return res.status(404).json({ error: "Project not found" });
     }
     const comments = projinfo.Comments || [];
-    // Require an actual integer: a missing index would be coerced to 0 by
-    // splice and silently delete the first comment.
-    if (typeof index !== "number" || !Number.isInteger(index) ||
-        index < 0 || index >= comments.length) {
+    // Bounds-check against the fetched comments (a non-integer or missing
+    // index was already rejected before the rate limiter above).
+    if (index < 0 || index >= comments.length) {
       return res.status(400).json({ error: "Invalid comment index" });
     }
     const commentIndex = index;

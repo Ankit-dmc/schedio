@@ -72,6 +72,13 @@ app.get("/", (req, res) => {
 
 app.use("/en", approute); //routing to all functions
 
+// Unknown API routes must not fall through to the SPA shell below: a 200
+// index.html for a mistyped /en/* path looks like success to API clients and
+// masks integration bugs. Anything under /en that reaches here is unmapped.
+app.use("/en", (req, res) => {
+  res.status(404).json({ error: "Unknown API route" });
+});
+
 //checks if session is expired
 app.get("/checksessionexpiry", async (req, res) => {
   try {

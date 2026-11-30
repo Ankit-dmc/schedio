@@ -56,6 +56,19 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
   // the half-empty profile, and a failed fetch (404/500) transitions to the
   // error UI instead of skeletons forever or a fake empty profile.
   const [fetchState, setFetchState] = useState("loading");
+  const [projectsError, setProjectsError] = useState(false);
+  // Reset per-student state when the id changes (render phase, so the commit
+  // never paints the previous student's profile or projects while the new
+  // fetch is in flight).
+  const [lastProjid, setLastProjid] = useState(projid);
+  if (projid !== lastProjid) {
+    setLastProjid(projid);
+    setFetchState("loading");
+    setstudata("null");
+    setprojects([]);
+    setProjectsError(false);
+    setLoadingProjects(true);
+  }
 
   useEffect(() => {
     if (!isValidId) {
@@ -90,8 +103,10 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
           { data: studata.projects }
         );
         setprojects(response.data);
+        setProjectsError(false);
       } catch (error) {
         setprojects([]);
+        setProjectsError(true);
       } finally {
         setLoadingProjects(false);
       }
@@ -304,6 +319,8 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
               </div>
             ))}
           </div>
+        ) : projectsError ? (
+          <NothingHere title="Could not load projects" description="Check your connection and try again." />
         ) : projects.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((project, index) => (

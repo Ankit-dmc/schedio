@@ -62,22 +62,29 @@ export default function StudentData({
     }
   };
   const togglebookmark = async () => {
-    if (bookmark === 1) {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/removebookmark`,
-        { data: projid }
-      );
-      if (response.data === "success") {
-        setbookmark(0);
+    if (!isValidId) {
+      return;
+    }
+    try {
+      if (bookmark === 1) {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/removebookmark`,
+          { data: projid }
+        );
+        if (response.data === "success") {
+          setbookmark(0);
+        }
+      } else {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/addbookmark`,
+          { data: projid }
+        );
+        if (response.data === "success") {
+          setbookmark(1);
+        }
       }
-    } else {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/addbookmark`,
-        { data: projid }
-      );
-      if (response.data === "success") {
-        setbookmark(1);
-      }
+    } catch (error) {
+      console.error("Failed to update bookmark:", error);
     }
   };
 
@@ -86,11 +93,15 @@ export default function StudentData({
       return;
     }
     const checkbookmark = async () => {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/checkbookmark`,
-        { data: projid }
-      );
-      setbookmark(response.data);
+      try {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/checkbookmark`,
+          { data: projid }
+        );
+        setbookmark(response.data);
+      } catch (error) {
+        console.error("Failed to check bookmark:", error);
+      }
     };
     checkbookmark();
   }, [projid, isValidId]);
@@ -101,6 +112,19 @@ export default function StudentData({
   // this the view renders fallback text ("Student", zero counts, "No
   // projects") as if it were a real — possibly empty — profile.
   const [fetchState, setFetchState] = useState("loading");
+  const [projectsError, setProjectsError] = useState(false);
+  // Reset per-student state when the id changes (render phase, so the commit
+  // never paints the previous student's profile, projects, or bookmark state
+  // while the new fetch is in flight).
+  const [lastProjid, setLastProjid] = useState(projid);
+  if (projid !== lastProjid) {
+    setLastProjid(projid);
+    setFetchState("loading");
+    setstudata("null");
+    setprojects([]);
+    setbookmark(0);
+    setProjectsError(false);
+  }
 
   useEffect(() => {
     if (!isValidId) {
@@ -131,11 +155,17 @@ export default function StudentData({
       return;
     }
     const fetchprojdata = async () => {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/fetchprojdata`,
-        { data: studata.projects }
-      );
-      setprojects(response.data);
+      try {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/fetchprojdata`,
+          { data: studata.projects }
+        );
+        setprojects(response.data);
+        setProjectsError(false);
+      } catch (error) {
+        console.error("Failed to load projects:", error);
+        setProjectsError(true);
+      }
     };
     fetchprojdata();
   }, [studata, isValidId]);
@@ -380,6 +410,11 @@ export default function StudentData({
               </Card>
             ))}
           </div>
+        ) : projectsError ? (
+          <EmptyState
+            title="Couldn't load projects"
+            description="Check your connection and try again."
+          />
         ) : (
           <EmptyState
             title="No projects"

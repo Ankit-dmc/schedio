@@ -78,11 +78,13 @@ export default function HomeComponents({ checkSession }) {
     // The header stays visible from the project detail view (display 4),
     // where the inner tab bar is hidden: leaving must reset the URL and the
     // detail state like killpage does, or refresh/share/back would reopen
-    // the stale detail via the useEffect [projid].
+    // the stale detail via the useEffect [projid]. The navigate is gated on
+    // projid alone (also covers a stale :projid URL on a list view), while
+    // the detail state is cleared only when detail is showing.
+    if (projid) {
+      navigate("/main");
+    }
     if (display === 4 || sendDataToStudent) {
-      if (projid) {
-        navigate("/main");
-      }
       setSendDataToStudent(null);
     }
     if (key === "my-project") {
@@ -92,6 +94,13 @@ export default function HomeComponents({ checkSession }) {
     } else if (key === "explore") {
       handleOptionClick(2);
     } else if (key === "liked") {
+      // Synchronous switch like the other branches: prevdisplay lands on the
+      // destination so the useEffect [projid] reset converges instead of
+      // clobbering, and a fetch failure still leaves a list view (never a
+      // broken detail). optionclick is intentionally untouched so back-nav
+      // from the liked list returns to the source tab. The fetch only fills.
+      setPrevdisplay(6);
+      setDisplay(6);
       handlelikeClick();
     } else if (key === "about") {
       handleOptionClick(5);
@@ -130,23 +139,15 @@ export default function HomeComponents({ checkSession }) {
       console.error("Error fetching suggestions:", error);
     }
   };
-  // Liked projects get their own display value (6) sharing the suggestions
-  // renderer with search (3): sharing 3 made Liked highlight Home and made
-  // back-navigation unable to distinguish liked from search results.
+  // Fetch-only: tab switching and prevdisplay bookkeeping happen
+  // synchronously in handleNavKey, so a slow/failed fetch can neither lose
+  // to the useEffect [projid] reset nor strand the view on empty detail.
   const handlelikeClick = async () => {
     try {
       const response = await axios.get(
         `${BACKEND_URL}/en/getlikedprojects`
       );
-      const data = response.data;
-      setSugesstions(data);
-      // Leaving detail (4): prevdisplay already points at the right place
-      // for a later back-nav — snapshotting the stale detail value would both
-      // corrupt it and lose to the useEffect [projid] reset below.
-      if (display !== 4) {
-        setPrevdisplay(display);
-      }
-      setDisplay(6);
+      setSugesstions(response.data);
     } catch (error) {
       console.error("Error fetching suggestions:", error);
     }

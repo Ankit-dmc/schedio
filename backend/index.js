@@ -121,13 +121,22 @@ const store = new MongoDBStore({
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
-app.use(
-  session({
+// Session store failures (transient MongoDB hiccups) used to fall through to
+// Express's default 500 HTML page with nothing in the logs, while the 10s
+// client pollers kept hammering the store. Trap store errors here: fail with
+// a retryable 503 JSON and a stable log line that 5xx alerting can watch.
+// (touchAfter below also cuts the write rate: with rolling sessions every
+// response otherwise rewrites the session doc, so each poller is a constant
+// write stream against the store.)
+const sessionMiddleware = session({
     secret: SESSION_KEY,
     resave: false,
     saveUninitialized: false,
     rolling: true,
     store: store,
+    // Rewrite the session doc at most hourly: the 6h sliding cookie keeps
+    // clients alive, while pollers stop rewriting on every request.
+    touchAfter: 60 * 60,
     cookie: {
       maxAge: 6 * 60 * 60 * 1000, //6 hours
       // Production may serve the SPA cross-origin (split topology), where
@@ -137,8 +146,19 @@ app.use(
       secure: process.env.NODE_ENV === "production",
       httpOnly: true,
     },
-  }),
-);
+  });
+app.use((req, res, next) => {
+  sessionMiddleware(req, res, (err) => {
+    if (err) {
+      console.error("Session store error:", err && err.message);
+      if (!res.headersSent) {
+        return res.status(503).json({ error: "Session unavailable, please retry" });
+      }
+      return;
+    }
+    next();
+  });
+});
 
 app.get("/", (req, res) => {
   if (process.env.NODE_ENV === "production") {

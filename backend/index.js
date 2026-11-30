@@ -38,7 +38,20 @@ app.use(
 // shell and API responses carry them alike. The directives below mirror what
 // the frontend actually loads: external IIFE bundles (script-src 'self', no
 // inline scripts — the theme init lives in /theme-init.js), Google Fonts,
-// same-origin media/avatars, same-origin API calls.
+// project media/avatars, and API calls to BACKEND_URL (absolute URL).
+//
+// BACKEND_URL is same-origin in the single-container/Vercel topologies but
+// cross-origin in split deployments (frontend on Vercel + separate API), so
+// the API origin is derived per request from Host instead of hardcoding
+// 'self': single-container it reduces to the document origin; split it is
+// the api domain the frontend calls. No new config, nothing for split
+// operators to extend.
+const apiOrigin = (req) => {
+  const host = req.get('host');
+  if (!host) return "'self'";
+  const protocol = req.protocol || 'https';
+  return `${protocol}://${host}`;
+};
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -51,14 +64,13 @@ app.use(
         // runtime; style injection cannot execute script.
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-        // Project media, avatars and fallbacks are same-origin; blob:/data:
-        // cover object URLs and inline placeholders.
-        imgSrc: ["'self'", "data:", "blob:"],
-        mediaSrc: ["'self'", "blob:"],
-        // The SPA document is served by this same backend (single-container
-        // and Vercel topologies), so the API is same-origin. A split
-        // deployment with a cross-origin BACKEND_URL must extend this list.
-        connectSrc: ["'self'"],
+        // Project media, avatars and fallbacks live under BACKEND_URL, which
+        // may be cross-origin (split topology); blob:/data: cover object
+        // URLs and inline placeholders.
+        imgSrc: ["'self'", "data:", "blob:", apiOrigin],
+        mediaSrc: ["'self'", "blob:", apiOrigin],
+        // API calls go to BACKEND_URL (see above).
+        connectSrc: ["'self'", apiOrigin],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],

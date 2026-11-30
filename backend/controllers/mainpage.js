@@ -11,17 +11,23 @@ const {
 } = require("../settings/env.js");
 const { ObjectId } = require("mongodb");
 const { createRateLimiter } = require("../rateLimit.js");
-// Per-user rate limits for social write endpoints (issue #152). Buckets are
-// per account (not global), returning 429 with Retry-After past the cap and
-// 503 while the store is unreachable (writes need MongoDB anyway, so nothing
-// is lost by failing closed). Generous caps: no legitimate use approaches
-// them; bots do.
+// Per-user rate limits for social write endpoints (issue #152). Creates and
+// deletes get separate buckets so corrective actions (unlike, unbookmark,
+// delete own comment) are never starved by the action that preceded them.
+// Buckets are per account, keyed by normalized email; exceeding the cap
+// returns 429 with Retry-After. A rate-store outage fails closed (503) even
+// though the main collections may be healthy — that is the intended
+// tradeoff for keeping a single global view of abuse, and these caps sit far
+// above legitimate use (tens of actions per minute).
 const writeLimiter = createRateLimiter({
   getDb: () => (mongoose.connection && mongoose.connection.db) || null,
 });
 const COMMENT_RATE_LIMIT = { max: 20, windowMs: 60 * 1000 };
 const LIKE_RATE_LIMIT = { max: 30, windowMs: 60 * 1000 };
 const BOOKMARK_RATE_LIMIT = { max: 30, windowMs: 60 * 1000 };
+// Bucket key for per-user limits. Lower-cased/trimmed so case variants of
+// the same address share one budget (DB lookups themselves stay exact).
+const rateLimitKey = (prefix, mail) => `${prefix}:${String(mail || "").trim().toLowerCase()}`;
 const conn = mongoose.createConnection(url);
 let gfs;
 conn.once("open", () => {
@@ -261,12 +267,12 @@ const addbookmark = async (req, res) => {
     if (!mail) {
       return res.status(401).json({ error: "Sign-in required" });
     }
-    if (!(await writeLimiter.enforceRateLimit(res, `bookmark:${mail}`, BOOKMARK_RATE_LIMIT.max, BOOKMARK_RATE_LIMIT.windowMs))) {
-      return;
-    }
     const id = req.body.data;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid id" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, rateLimitKey("bookmark-add", mail), BOOKMARK_RATE_LIMIT.max, BOOKMARK_RATE_LIMIT.windowMs))) {
+      return;
     }
     const oid = new mongoose.Types.ObjectId(id);
     const user = await recruiter.findOne({ email_address: mail });
@@ -292,12 +298,12 @@ const removebookmark = async (req, res) => {
     if (!mail) {
       return res.status(401).json({ error: "Sign-in required" });
     }
-    if (!(await writeLimiter.enforceRateLimit(res, `bookmark:${mail}`, BOOKMARK_RATE_LIMIT.max, BOOKMARK_RATE_LIMIT.windowMs))) {
-      return;
-    }
     const id = req.body.data;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid id" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, rateLimitKey("bookmark-del", mail), BOOKMARK_RATE_LIMIT.max, BOOKMARK_RATE_LIMIT.windowMs))) {
+      return;
     }
     const oid = new mongoose.Types.ObjectId(id);
     const user = await recruiter.findOne({ email_address: mail });
@@ -482,7 +488,7 @@ const addcomment = async (req, res) => {
     if (!ObjectId.isValid(projid) || !commentdata) {
       return res.status(400).json({ error: "Invalid comment request" });
     }
-    if (!(await writeLimiter.enforceRateLimit(res, `comment:${mail}`, COMMENT_RATE_LIMIT.max, COMMENT_RATE_LIMIT.windowMs))) {
+    if (!(await writeLimiter.enforceRateLimit(res, rateLimitKey("comment-add", mail), COMMENT_RATE_LIMIT.max, COMMENT_RATE_LIMIT.windowMs))) {
       return;
     }
     const date = new Date();
@@ -552,21 +558,22 @@ const deletecomment = async (req, res) => {
   try {
     const { index, id } = req.body;
     // Authenticate before any DB work (the key itself needs no lookup), then
-    // rate-limit: throttled callers must not even reach the user lookup.
+    // validate the id shape before rate-limiting so malformed requests
+    // neither burn quota nor reach the user lookup.
     const mail = req.session ? req.session.loggedInemail : undefined;
     if (!mail) {
-      return res.status(401).json({ error: "Authentication required" });
+      return res.status(401).json({ error: "Sign-in required" });
     }
-    if (!(await writeLimiter.enforceRateLimit(res, `comment:${mail}`, COMMENT_RATE_LIMIT.max, COMMENT_RATE_LIMIT.windowMs))) {
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: "Invalid project id" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, rateLimitKey("comment-del", mail), COMMENT_RATE_LIMIT.max, COMMENT_RATE_LIMIT.windowMs))) {
       return;
     }
     // Deletion is a destructive write: fail closed without a signed-in user.
     const commenter = await getSessionCommenter(req);
     if (commenter.error) {
       return res.status(commenter.status).json({ error: commenter.error });
-    }
-    if (!ObjectId.isValid(id)) {
-      return res.status(400).json({ error: "Invalid project id" });
     }
     const projinfo = await projects.findOne({ _id: id });
     if (!projinfo) {
@@ -652,12 +659,12 @@ const addlike = async (req, res) => {
     if (!mail) {
       return res.status(401).json({ error: "Sign-in required" });
     }
-    if (!(await writeLimiter.enforceRateLimit(res, `like:${mail}`, LIKE_RATE_LIMIT.max, LIKE_RATE_LIMIT.windowMs))) {
-      return;
-    }
     const id = req.body.data;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid id" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, rateLimitKey("like-add", mail), LIKE_RATE_LIMIT.max, LIKE_RATE_LIMIT.windowMs))) {
+      return;
     }
     const oid = new mongoose.Types.ObjectId(id);
     const user = await Student.findOne({ email_address: mail });
@@ -721,12 +728,12 @@ const removelike = async (req, res) => {
     if (!mail) {
       return res.status(401).json({ error: "Sign-in required" });
     }
-    if (!(await writeLimiter.enforceRateLimit(res, `like:${mail}`, LIKE_RATE_LIMIT.max, LIKE_RATE_LIMIT.windowMs))) {
-      return;
-    }
     const id = req.body.data;
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid id" });
+    }
+    if (!(await writeLimiter.enforceRateLimit(res, rateLimitKey("like-del", mail), LIKE_RATE_LIMIT.max, LIKE_RATE_LIMIT.windowMs))) {
+      return;
     }
     const oid = new mongoose.Types.ObjectId(id);
     const user = await Student.findOne({ email_address: mail });

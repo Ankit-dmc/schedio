@@ -42,16 +42,31 @@ app.use(
 //
 // BACKEND_URL is same-origin in the single-container topology but cross-origin
 // in split deployments (frontend on Vercel + separate API), so extra resource
-// origins come from the BACKEND_PUBLIC_URL server variable (comma-separated
-// like FRONTEND_URL; unset = same-origin only). This list is static at boot
-// so responses stay cache-safe. It only protects documents served by this
-// backend (single-container, or the api origin loaded directly); a document
-// served from a separate Vercel frontend host gets its headers from that
-// host, not from here.
+// origins come from the BACKEND_PUBLIC_URL server variable (comma-separated).
+// Entries are normalized to scheme+host origins: a trailing slash or path is
+// stripped, and unparseable entries are dropped with a startup warning instead
+// of silently narrowing the policy. Unset = same-origin only. This list is
+// static at boot so responses stay cache-safe. It only protects documents
+// served by this backend (single-container, or the api origin loaded
+// directly); a document served from a separate Vercel frontend host gets its
+// headers from that host, not from here.
 const extraApiOrigins = String(process.env.BACKEND_PUBLIC_URL || "")
   .split(",")
   .map((s) => s.trim())
-  .filter((s) => /^https?:\/\/[^/]+$/.test(s));
+  .filter(Boolean)
+  .map((s) => {
+    try {
+      const url = new URL(s);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        throw new Error(`unsupported protocol ${url.protocol}`);
+      }
+      return url.origin;
+    } catch (error) {
+      console.warn(`Ignoring invalid BACKEND_PUBLIC_URL entry ${JSON.stringify(s)}: ${error.message}`);
+      return null;
+    }
+  })
+  .filter(Boolean);
 app.use(
   helmet({
     contentSecurityPolicy: {

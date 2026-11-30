@@ -226,10 +226,15 @@ To run the project locally, follow these steps.
    BACKEND_PUBLIC_URL=https://your-api-domain
    ```
    > `BACKEND_PUBLIC_URL` is the public origin of this API container. It feeds
-   > the Content-Security-Policy (`connect/img/media-src`) so the SPA can call
-   > the API and load media when `BACKEND_URL` is cross-origin (split
-   > deployments). Omit it when the API is same-origin. Comma-separated list
-   > accepted, same format as `FRONTEND_URL`.
+   > the Content-Security-Policy (`connect/img/media-src`) for documents served
+   > by this backend whose baked `BACKEND_URL` is cross-origin (e.g. a split
+   > deployment where the SPA is loaded from the api origin itself). Format:
+   > scheme + host, e.g. `https://api.example.com` — a trailing slash or path
+   > is stripped, anything else unparseable is ignored with a startup warning.
+   > It must match the `--build-arg REACT_APP_BACKEND_URL` origin the frontend
+   > was built with. Omit it when the API is same-origin. A document served
+   > from a separate Vercel frontend host gets its headers from that host, not
+   > from here, so this variable neither blocks nor protects it.
 
    > `FRONTEND_URL` must be a full `https://` origin (browsers never send a
    > bare hostname as `Origin`, so `website-url` without a scheme blocks all

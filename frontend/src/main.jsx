@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { ThemeProvider } from "next-themes";
+import { ThemeProvider } from "./components/theme-provider";
 import "./index.css";
 import App from "./App";
 import { ErrorBoundary } from "./components/error-boundary";

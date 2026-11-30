@@ -34,6 +34,23 @@ const escapeRegExp = (s) =>
 // full https:// origin in split deployments so CORS + email links work.
 const APP_URL = FRONTEND_URL || 'https://schedio-coral.vercel.app';
 
+// Sign-in attempts are rate limited to blunt credential stuffing: per-account
+// (targeted attacks, including from botnets) and per-IP (single-source
+// floods). Buckets share the TTL-indexed collection from rateLimit.js and
+// fail closed (503) when the limit cannot be enforced.
+const { createRateLimiter } = require('../rateLimit.js');
+const signinLimiter = createRateLimiter({
+    getDb: () => (mongoose.connection && mongoose.connection.db) || null,
+});
+const SIGNIN_ACCOUNT_LIMIT_MAX = 10;
+const SIGNIN_ACCOUNT_LIMIT_WINDOW_MS = 60 * 1000;
+const SIGNIN_IP_LIMIT_MAX = 60;
+const SIGNIN_IP_LIMIT_WINDOW_MS = 60 * 1000;
+// Precomputed bcrypt hash (cost 8, like real password hashes) used only to
+// equalize timing for unknown emails: without a dummy compare, unknown users
+// fail fast and registered emails stay enumerable by response time.
+const UNKNOWN_USER_HASH = '$2b$08$qE2IA77MrIY5crUjb0ViGevz/QGFQvYqd2WtQh2.qJYocZeS1FhqK';
+
 // Verify a signup/reset JWT and return the email it was issued for.
 // All password-setting endpoints must derive `mail` from here, never from
 // the request body (C1: body-supplied mail allowed account takeover).
@@ -355,31 +372,50 @@ const signin = async (req, res) => {
     }
 
     async function signin(req, res) {
-        const { username, password } = req.body;
-        if (!username || !password) {
-            return res.json({ message: 'Missing credentials' });
+        const { username, password } = req.body || {};
+        // Single generic response for every authentication failure: distinct
+        // messages would let anyone enumerate registered emails, and the old
+        // wrong-password response echoed the account identifier back.
+        if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
+            return res.status(401).json({ message: 'Invalid email or password' });
         }
-        const colleges = await college.findOne({ email_address: username });
+        // Rate-limit before any credential check. 429/503 responses
+        // intentionally differ from 401s: they signal throttling, not
+        // credential validity.
+        if (!(await signinLimiter.enforceRateLimit(res, `signin-acct:${username.toLowerCase()}`, SIGNIN_ACCOUNT_LIMIT_MAX, SIGNIN_ACCOUNT_LIMIT_WINDOW_MS))) {
+            return;
+        }
+        const clientIp = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
+        if (!(await signinLimiter.enforceRateLimit(res, `signin-ip:${clientIp}`, SIGNIN_IP_LIMIT_MAX, SIGNIN_IP_LIMIT_WINDOW_MS))) {
+            return;
+        }
         var userPassword = await checkStudent(username);
         if (userPassword === 'NULL') {
-            return res.json({ message: 'User Not found' });
+            // Equalize timing so unknown emails are not enumerable by response time.
+            try {
+                await bcrypt.compare(password, UNKNOWN_USER_HASH);
+            } catch (err) {
+                // Fall through to the generic 401 below.
+            }
+            return res.status(401).json({ message: 'Invalid email or password' });
         }
         let result = false;
         try {
             result = await bcrypt.compare(password, userPassword[0]);
         } catch (err) {
-            return res.json({ message: 'Login failed' });
+            return res.status(401).json({ message: 'Invalid email or password' });
         }
         if (!result) {
-            return res.json({ message: 'Wrong Password', user: username });
+            return res.status(401).json({ message: 'Invalid email or password' });
         }
+        const colleges = userPassword[1] === 1 ? await college.findOne({ email_address: username }) : null;
         try {
             // Regenerate the session id on login (session fixation).
             await new Promise((resolve, reject) => {
                 req.session.regenerate((err) => (err ? reject(err) : resolve()));
             });
         } catch (err) {
-            return res.json({ message: 'Login failed' });
+            return res.status(500).json({ message: 'Login failed. Please try again.' });
         }
         req.session.loggedInemail = username;
         req.session.typeofuser = userPassword[1];

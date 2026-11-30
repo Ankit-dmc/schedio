@@ -30,11 +30,7 @@ export default function SignIn({ setUserData }) {
                 '/en/signin',
                 formData
             );
-            if (response.data.message === 'User Not found') {
-                setErrorMessage("User Doesn't exist");
-            } else if (response.data.message === 'Wrong Password') {
-                setErrorMessage('Wrong Password');
-            } else if (response.data.checkstudent === 0) {
+            if (response.data.checkstudent === 0) {
                 setUserData([response.data.user.username, 0, 1]);
                 navigate('/main');
             } else if (response.data.checkstudent === 1) {
@@ -49,7 +45,13 @@ export default function SignIn({ setUserData }) {
                 );
             }
         } catch (error) {
-            setErrorMessage('Login failed. Please check your credentials.');
+            // Authentication failures (401) use `message`; throttling (429/503)
+            // from the shared limiter uses `error`. Surface whichever the
+            // server sent so users are not told to check credentials when
+            // they are actually being throttled.
+            setErrorMessage(
+                error.response?.data?.message || error.response?.data?.error || 'Login failed. Please check your credentials.'
+            );
         } finally {
             setLoading(false);
         }

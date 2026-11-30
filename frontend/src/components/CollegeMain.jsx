@@ -263,7 +263,7 @@ const CollegeMain = ({ checkSession }) => {
         );
         if (response.data === 1) handleclick(projid);
         else if (response.data === 2) handlestuclick(projid);
-        else navigate("clgmain");
+        else navigate("/clgmain");
       }
     } catch (error) {
       console.error("Error fetching data:", error);

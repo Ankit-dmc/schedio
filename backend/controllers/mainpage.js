@@ -600,7 +600,7 @@ const addlike = async (req, res) => {
     // requests serialize here, so only one of them earns a counter increment.
     // Idempotent: an already-liked project succeeds without touching Likes.
     const added = await Student.updateOne(
-      { email_address: mail, likes: { $ne: oid } },
+      { email_address: mail },
       { $addToSet: { likes: oid } }
     );
     if (added.matchedCount === 0) {
@@ -665,7 +665,7 @@ const removelike = async (req, res) => {
     // Atomic check-and-remove: only a recorded like earns a counter decrement.
     // Idempotent: unliking a project that was never liked leaves Likes alone.
     const removed = await Student.updateOne(
-      { email_address: mail, likes: oid },
+      { email_address: mail },
       { $pull: { likes: oid } }
     );
     if (removed.matchedCount === 0) {

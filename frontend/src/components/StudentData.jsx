@@ -108,6 +108,7 @@ export default function StudentData({
 
   const [studata, setstudata] = useState("null");
   const [projects, setprojects] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(true);
   // Settles the first fetch: "loading" until it succeeds or fails. Without
   // this the view renders fallback text ("Student", zero counts, "No
   // projects") as if it were a real — possibly empty — profile.
@@ -124,6 +125,7 @@ export default function StudentData({
     setprojects([]);
     setbookmark(0);
     setProjectsError(false);
+    setLoadingProjects(true);
   }
 
   useEffect(() => {
@@ -155,6 +157,7 @@ export default function StudentData({
       return;
     }
     const fetchprojdata = async () => {
+      setLoadingProjects(true);
       try {
         const response = await axios.post(
           `${BACKEND_URL}/en/fetchprojdata`,
@@ -165,6 +168,8 @@ export default function StudentData({
       } catch (error) {
         console.error("Failed to load projects:", error);
         setProjectsError(true);
+      } finally {
+        setLoadingProjects(false);
       }
     };
     fetchprojdata();
@@ -375,7 +380,17 @@ export default function StudentData({
           Projects {projects.length > 0 ? `(${projects.length})` : ""}
         </h3>
         <Separator />
-        {projects.length > 0 ? (
+        {loadingProjects ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="space-y-2 rounded-xl border bg-card p-4">
+                <Skeleton className="aspect-video w-full rounded-lg" />
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-full" />
+              </div>
+            ))}
+          </div>
+        ) : projects.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((project, index) => (
               <Card

@@ -596,15 +596,29 @@ const addlike = async (req, res) => {
     if (!project) {
       return res.status(404).json({ error: "Project not found" });
     }
-    const list = user.likes || [];
-    // Idempotent: an already-liked project succeeds without inflating the counter.
-    if (list.some((item) => String(item) === String(oid))) {
+    // Atomic check-and-add on the user's own document: concurrent duplicate
+    // requests serialize here, so only one of them earns a counter increment.
+    // Idempotent: an already-liked project succeeds without touching Likes.
+    const added = await Student.updateOne(
+      { email_address: mail, likes: { $ne: oid } },
+      { $addToSet: { likes: oid } }
+    );
+    if (added.matchedCount === 0) {
+      return res.status(404).json({ error: "Student not found" });
+    }
+    if (added.modifiedCount === 0) {
       return res.json("success");
     }
-    await projects.updateOne({ _id: oid }, { $inc: { Likes: 1 } });
-    list.push(oid);
-    user.likes = list;
-    await user.save();
+    try {
+      await projects.updateOne({ _id: oid }, { $inc: { Likes: 1 } });
+    } catch (counterError) {
+      // Roll the like back so a retry starts clean instead of double-counting.
+      await Student.updateOne(
+        { email_address: mail },
+        { $pull: { likes: oid } }
+      ).catch(() => {});
+      throw counterError;
+    }
     res.json("success");
   } catch (error) {
     res.status(500).json({ error: "Failed to add like" });
@@ -630,25 +644,37 @@ const removelike = async (req, res) => {
     if (!project) {
       return res.status(404).json({ error: "Project not found" });
     }
-    const list = user.likes || [];
-    const index = list.findIndex((item) => String(item) === String(oid));
-    // Idempotent: removing a like that was never given leaves the counter alone.
-    if (index === -1) {
+    // Atomic check-and-remove: only a recorded like earns a counter decrement.
+    // Idempotent: unliking a project that was never liked leaves Likes alone.
+    const removed = await Student.updateOne(
+      { email_address: mail, likes: oid },
+      { $pull: { likes: oid } }
+    );
+    if (removed.matchedCount === 0) {
+      return res.status(404).json({ error: "Student not found" });
+    }
+    if (removed.modifiedCount === 0) {
       return res.json("success");
     }
-    // Atomic decrement clamped at zero.
-    await projects.updateOne({ _id: oid }, [
-      {
-        $set: {
-          Likes: {
-            $max: [0, { $subtract: [{ $ifNull: ["$Likes", 0] }, 1] }],
+    try {
+      // Atomic decrement clamped at zero.
+      await projects.updateOne({ _id: oid }, [
+        {
+          $set: {
+            Likes: {
+              $max: [0, { $subtract: [{ $ifNull: ["$Likes", 0] }, 1] }],
+            },
           },
         },
-      },
-    ]);
-    list.splice(index, 1);
-    user.likes = list;
-    await user.save();
+      ]);
+    } catch (counterError) {
+      // Roll the unlike back so a retry starts clean instead of double-counting.
+      await Student.updateOne(
+        { email_address: mail },
+        { $addToSet: { likes: oid } }
+      ).catch(() => {});
+      throw counterError;
+    }
     res.json("success");
   } catch (error) {
     res.status(500).json({ error: "Failed to remove like" });

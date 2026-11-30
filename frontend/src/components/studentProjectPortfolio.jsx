@@ -123,7 +123,9 @@ export default function StudentProjectProfile({ dis, ...props }) {
         );
         if (response.data === "success") {
           setLike(0);
-          setKey((prevKey) => prevKey - 1);
+          // Refresh the authoritative count: a no-op success (already
+          // unliked elsewhere) must not move the displayed number.
+          fetchData();
         }
       } else {
         const response = await axios.post(
@@ -132,7 +134,8 @@ export default function StudentProjectProfile({ dis, ...props }) {
         );
         if (response.data === "success") {
           setLike(1);
-          setKey((prevKey) => prevKey + 1);
+          // Refresh the authoritative count (see above).
+          fetchData();
         }
       }
     } catch (error) {

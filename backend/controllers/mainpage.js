@@ -462,9 +462,40 @@ const addcomment = async (req, res) => {
     res.status(500).json({ error: "Failed to add comment" });
   }
 };
+// Resolve the account signed in to this session. Comments are authored by
+// students (0) or recruiters (2); colleges (1) never comment but may moderate
+// comments on their own projects. College identity is read from the database
+// because password-setup sessions have typeofuser=1 without loggedInCollege.
+const getSessionCommenter = async (req) => {
+  const mail = req.session ? req.session.loggedInemail : undefined;
+  if (!mail) return { error: "Authentication required", status: 401 };
+
+  if (req.session.typeofuser === 0) {
+    const stuinfo = await Student.findOne({ email_address: mail });
+    return stuinfo ? { id: stuinfo._id } : { error: "Student not found", status: 404 };
+  }
+  if (req.session.typeofuser === 2) {
+    const hrinfo = await recruiter.findOne({ email_address: mail });
+    return hrinfo ? { id: hrinfo._id } : { error: "Recruiter not found", status: 404 };
+  }
+  if (req.session.typeofuser === 1) {
+    const collegeinfo = await college.findOne({ email_address: mail });
+    return collegeinfo
+      ? { id: collegeinfo._id, collegeName: collegeinfo.college_name }
+      : { error: "College not found", status: 404 };
+  }
+  return { id: undefined };
+};
+
 const deletecomment = async (req, res) => {
   try {
     const { index, id } = req.body;
+
+    // Deletion is a destructive write: fail closed without a signed-in user.
+    const commenter = await getSessionCommenter(req);
+    if (commenter.error) {
+      return res.status(commenter.status).json({ error: commenter.error });
+    }
     if (!ObjectId.isValid(id)) {
       return res.status(400).json({ error: "Invalid project id" });
     }
@@ -473,10 +504,28 @@ const deletecomment = async (req, res) => {
       return res.status(404).json({ error: "Project not found" });
     }
     const comments = projinfo.Comments || [];
-    if (index < 0 || index >= comments.length) {
+    // Require an actual integer: a missing index would be coerced to 0 by
+    // splice and silently delete the first comment.
+    if (typeof index !== "number" || !Number.isInteger(index) ||
+        index < 0 || index >= comments.length) {
       return res.status(400).json({ error: "Invalid comment index" });
     }
-    comments.splice(index, 1);
+    const commentIndex = index;
+
+    const comment = comments[commentIndex];
+    const isAuthor = commenter.id && comment && comment.id &&
+      String(comment.id) === String(commenter.id);
+    // The owning college may moderate comments on its own projects. Compare
+    // against the database record, not session.loggedInCollege, which is unset
+    // for sessions created by the password-setup flow.
+    const isCollegeOwner = req.session.typeofuser === 1 &&
+      commenter.collegeName &&
+      projinfo.College === commenter.collegeName;
+    if (!isAuthor && !isCollegeOwner) {
+      return res.status(403).json({ error: "Not allowed to delete this comment" });
+    }
+
+    comments.splice(commentIndex, 1);
     projinfo.Comments = comments;
     await projinfo.save();
     res.json("success");

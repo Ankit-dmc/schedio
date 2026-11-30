@@ -44,7 +44,7 @@ export default function StudentProjectProfile({ dis, ...props }) {
   const [commentdata, setcommentdata] = useState("");
   const [like, setLike] = useState(0);
   const [key, setKey] = useState(0);
-  const [studname, setstudname] = useState("");
+  const [studid, setstudid] = useState("");
   const [projdata, setprojdata] = useState(null);
   const [loading, setLoading] = useState(true);
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -79,7 +79,7 @@ export default function StudentProjectProfile({ dis, ...props }) {
     const response = await axios.get(
       `${BACKEND_URL}/en/getstudentdetails`
     );
-    setstudname(response.data.student_name);
+    setstudid(response.data._id);
   };
   const deletecomment = async (index, id) => {
     const response = await axios.post(
@@ -477,7 +477,7 @@ export default function StudentProjectProfile({ dis, ...props }) {
                               <span className="text-xs text-muted-foreground">
                                 {transformdate(new Date(comment.Date))}
                               </span>
-                              {comment.studentname === studname && (
+                              {String(comment.id) === String(studid) && (
                                 <Button
                                   variant="ghost"
                                   size="icon"

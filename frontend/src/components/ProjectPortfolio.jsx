@@ -42,7 +42,7 @@ export default function ProjectPortfolio({ dis, openstuinfo, ...props }) {
   const [students, setstudents] = useState([]);
   const [showCopyMessage, setShowCopyMessage] = useState(false);
   const [commentdata, setcommentdata] = useState("");
-  const [studname, setstudname] = useState("");
+  const [studid, setstudid] = useState("");
   const [projdata, setprojdata] = useState(null);
   const [loading, setLoading] = useState(true);
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -103,7 +103,7 @@ export default function ProjectPortfolio({ dis, openstuinfo, ...props }) {
     const response = await axios.get(
       `${BACKEND_URL}/en/gethrdetails`
     );
-    setstudname(response.data.hr_name);
+    setstudid(response.data._id);
   };
   const deletecomment = async (index, id) => {
     const response = await axios.post(
@@ -430,7 +430,7 @@ export default function ProjectPortfolio({ dis, openstuinfo, ...props }) {
                               <span className="text-xs text-muted-foreground">
                                 {transformdate(new Date(comment.Date))}
                               </span>
-                              {comment.studentname === studname && (
+                              {String(comment.id) === String(studid) && (
                                 <Button
                                   variant="ghost"
                                   size="icon"

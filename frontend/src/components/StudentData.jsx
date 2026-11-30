@@ -97,17 +97,28 @@ export default function StudentData({
 
   const [studata, setstudata] = useState("null");
   const [projects, setprojects] = useState([]);
+  // Settles the first fetch: "loading" until it succeeds or fails. Without
+  // this the view renders fallback text ("Student", zero counts, "No
+  // projects") as if it were a real — possibly empty — profile.
+  const [fetchState, setFetchState] = useState("loading");
 
   useEffect(() => {
     if (!isValidId) {
       return;
     }
+    setFetchState("loading");
     const fetchData = async () => {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/getstudendata`,
-        { data: projid }
-      );
-      setstudata(response.data);
+      try {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/getstudendata`,
+          { data: projid }
+        );
+        setstudata(response.data);
+        setFetchState("ready");
+      } catch (error) {
+        console.error("Failed to load student:", error);
+        setFetchState("error");
+      }
     };
 
     fetchData();
@@ -143,7 +154,7 @@ export default function StudentData({
     { icon: Layers, label: "Skills", value: skillList.length },
   ];
 
-  if (!hasId) {
+  if (!hasId || (isValidId && fetchState === "loading")) {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -162,13 +173,13 @@ export default function StudentData({
     );
   }
 
-  if (!isValidId) {
+  if (!isValidId || fetchState === "error") {
     return (
       <div className="space-y-6">
         <PageHeader
           eyebrow="Student profile"
           title="Profile unavailable"
-          description="This profile link is invalid. It may be from an outdated search result."
+          description="This profile could not be loaded. The link may be invalid or the student may no longer exist."
           actions={
             <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
               <ArrowLeft className="h-4 w-4" />

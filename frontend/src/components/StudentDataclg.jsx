@@ -52,17 +52,28 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
   const [studata, setstudata] = useState("null");
   const [projects, setprojects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  // Settles the first fetch: while loading, the loading UI shows instead of
+  // the half-empty profile, and a failed fetch (404/500) transitions to the
+  // error UI instead of skeletons forever or a fake empty profile.
+  const [fetchState, setFetchState] = useState("loading");
 
   useEffect(() => {
     if (!isValidId) {
       return;
     }
+    setFetchState("loading");
     const fetchData = async () => {
-      const response = await axios.post(
-        `${BACKEND_URL}/en/getstudendata`,
-        { data: projid }
-      );
-      setstudata(response.data);
+      try {
+        const response = await axios.post(
+          `${BACKEND_URL}/en/getstudendata`,
+          { data: projid }
+        );
+        setstudata(response.data);
+        setFetchState("ready");
+      } catch (error) {
+        console.error("Failed to load student:", error);
+        setFetchState("error");
+      }
     };
     fetchData();
   }, [projid, isValidId]);
@@ -94,7 +105,7 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
 
   const loaded = studata && studata !== "null";
 
-  if (!hasId) {
+  if (!hasId || (isValidId && fetchState === "loading")) {
     return (
       <div className="space-y-5">
         <PageHeader
@@ -113,13 +124,13 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
     );
   }
 
-  if (!isValidId) {
+  if (!isValidId || fetchState === "error") {
     return (
       <div className="space-y-5">
         <PageHeader
           eyebrow="Student"
           title="Profile unavailable"
-          description="This profile link is invalid. It may be from an outdated search result."
+          description="This profile could not be loaded. The link may be invalid or the student may no longer exist."
           actions={
             <Button variant="outline" size="sm" onClick={exit} className="rounded-full">
               <ArrowLeft className="h-4 w-4" /> Go back

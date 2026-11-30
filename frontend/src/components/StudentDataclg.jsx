@@ -26,11 +26,13 @@ import NothingHere from "./nothinghere";
 import { BACKEND_URL } from "../lib/backend";
 
 export default function StudentDataclg({ dis, handleclick, ...props }) {
-  // Accept either a raw id or a whole student object; validate before
-  // fetching. A missing/malformed id used to fire a doomed request (400) and
-  // then render an endless loading/empty profile — now an explicit error.
+  // Accept either a raw id string or a whole student object (team lists use
+  // `{ id }`, students elsewhere use `_id`). A missing id means "not loaded
+  // yet" (loading state); a present but malformed id is a real error
+  // (explicit error UI, no doomed request).
   const rawId = props.studata;
-  const projid = rawId && typeof rawId === "object" ? rawId._id : rawId;
+  const hasId = rawId !== null && rawId !== undefined;
+  const projid = hasId && typeof rawId === "object" ? (rawId._id ?? rawId.id) : rawId;
   const isValidId = typeof projid === "string" && /^[0-9a-fA-F]{24}$/.test(projid);
   const [showCopyMessage, setShowCopyMessage] = useState(false);
   const exit = () => dis();
@@ -66,6 +68,10 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
   }, [projid, isValidId]);
 
   useEffect(() => {
+    // No student loaded yet (or id invalid): nothing to fetch projects for.
+    if (!isValidId || !studata || studata === "null") {
+      return;
+    }
     const fetchprojdata = async () => {
       try {
         const response = await axios.post(
@@ -80,13 +86,32 @@ export default function StudentDataclg({ dis, handleclick, ...props }) {
       }
     };
     fetchprojdata();
-  }, [studata]);
+  }, [studata, isValidId]);
 
   const photoUrl = studata?.photo
     ? `${BACKEND_URL}/en/image/${studata.photo}`
     : undefined;
 
   const loaded = studata && studata !== "null";
+
+  if (!hasId) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="Student"
+          title="Student profile"
+          description="Loading student…"
+        />
+        <Card className="overflow-hidden rounded-2xl">
+          <CardContent className="space-y-3 pt-6">
+            <Skeleton className="aspect-video w-full rounded-lg" />
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-4 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (!isValidId) {
     return (

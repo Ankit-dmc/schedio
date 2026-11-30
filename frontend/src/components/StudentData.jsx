@@ -18,6 +18,7 @@ import { Badge } from "./ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "./ui/avatar";
 import { Separator } from "./ui/separator";
 import { EmptyState } from "./ui/empty-state";
+import { Skeleton } from "./ui/skeleton";
 import { BACKEND_URL } from "../lib/backend";
 
 export default function StudentData({
@@ -27,12 +28,13 @@ export default function StudentData({
   openproject,
   ...props
 }) {
-  // Accept either a raw id or a whole student object (some callers pass the
-  // row object); validate before fetching. A missing/malformed id used to
-  // fire a doomed request (400) and then render an empty profile — now it
-  // renders an explicit error instead.
+  // Accept either a raw id string or a whole student object (team lists use
+  // `{ id }`, students elsewhere use `_id`). Validate before fetching: a
+  // missing id means "not loaded yet" (loading state), while a present but
+  // malformed id is a real error (explicit error UI, no doomed request).
   const rawId = props.studata;
-  const projid = rawId && typeof rawId === "object" ? rawId._id : rawId;
+  const hasId = rawId !== null && rawId !== undefined;
+  const projid = hasId && typeof rawId === "object" ? (rawId._id ?? rawId.id) : rawId;
   const isValidId = typeof projid === "string" && /^[0-9a-fA-F]{24}$/.test(projid);
   const [bookmark, setbookmark] = useState(0);
   const [showCopyMessage, setShowCopyMessage] = useState(false);
@@ -112,6 +114,11 @@ export default function StudentData({
   }, [projid, isValidId]);
 
   useEffect(() => {
+    // No student loaded yet (or id invalid): nothing to fetch projects for.
+    // This also skips the initial fire with the "null" placeholder.
+    if (!isValidId || !studata || studata === "null") {
+      return;
+    }
     const fetchprojdata = async () => {
       const response = await axios.post(
         `${BACKEND_URL}/en/fetchprojdata`,
@@ -120,7 +127,7 @@ export default function StudentData({
       setprojects(response.data);
     };
     fetchprojdata();
-  }, [studata]);
+  }, [studata, isValidId]);
 
   const photo = studata?.photo
     ? `${BACKEND_URL}/en/image/${studata.photo}`
@@ -135,6 +142,25 @@ export default function StudentData({
     { icon: Compass, label: "Domains", value: domains.length },
     { icon: Layers, label: "Skills", value: skillList.length },
   ];
+
+  if (!hasId) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Student profile"
+          title="Loading…"
+          description="Fetching student profile…"
+        />
+        <Card className="overflow-hidden rounded-2xl">
+          <CardContent className="space-y-3 pt-6">
+            <Skeleton className="aspect-video w-full rounded-lg" />
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-4 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (!isValidId) {
     return (

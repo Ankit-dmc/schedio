@@ -71,18 +71,70 @@ const MAX_EXTRA_PHOTOS = 10;
 // fallback, so requests fail closed (503) if the limit cannot be enforced.
 const PAID_API_RATE_LIMIT_MAX = 10;
 const PAID_API_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+// Input caps so one account cannot bill large prompts against the project keys.
+const MAX_EXPLAIN_CODE_CHARS = 20000;
+const MAX_PLAGIARISM_TEXT_CHARS = 20000;
 const RATE_LIMIT_COLLECTION = 'apiRateLimits';
 const RATE_LIMIT_EPOCH = new Date(0);
+// Cap how long a paid request waits for a reconnect before failing closed.
+const RECONNECT_TIMEOUT_MS = 3000;
+// Minimum gap between background reconnect attempts when MongoDB is down.
+const RECONNECT_INTERVAL_MS = 5000;
 let rateLimitIndexPromise = null;
+let rateLimitIndexReady = false;
+let reconnectPromise = null;
+let lastReconnectAttempt = 0;
 
+// Retry the MongoDB connection in the background: the boot-time
+// connectWithRetry runs once, so without this the paid endpoints would stay
+// 503 forever after a transient outage. Never rejects and never leaves an
+// unhandled rejection; requests wait at most RECONNECT_TIMEOUT_MS.
+const ensureDb = () => {
+    if (db) return Promise.resolve(db);
+    const now = Date.now();
+    if (now - lastReconnectAttempt < RECONNECT_INTERVAL_MS) {
+        return Promise.resolve(db);
+    }
+    lastReconnectAttempt = now;
+    if (!reconnectPromise) {
+        reconnectPromise = client
+            .connect()
+            .then(
+                () => {
+                    db = client.db();
+                },
+                (error) => {
+                    console.error('MongoDB reconnect attempt failed:', error.message);
+                }
+            )
+            .finally(() => {
+                reconnectPromise = null;
+            });
+    }
+    const timeout = new Promise((resolve) => setTimeout(resolve, RECONNECT_TIMEOUT_MS));
+    return Promise.race([reconnectPromise, timeout]).then(() => db);
+};
+
+// Resolves true once the TTL index exists. A failure is NOT cached: the next
+// paid call retries, and until it succeeds paid calls fail closed (503) so
+// apiRateLimits can never grow unbounded without expiry.
 const ensureRateLimitIndex = () => {
+    if (rateLimitIndexReady) return Promise.resolve(true);
     if (!rateLimitIndexPromise) {
         rateLimitIndexPromise = db
             .collection(RATE_LIMIT_COLLECTION)
             .createIndex({ resetAt: 1 }, { expireAfterSeconds: 0 })
-            .catch((error) => {
-                console.error('Failed to create rate limit index:', error.message);
-            });
+            .then(
+                () => {
+                    rateLimitIndexReady = true;
+                    return true;
+                },
+                (error) => {
+                    console.error('Failed to create rate limit index:', error.message);
+                    rateLimitIndexPromise = null;
+                    return false;
+                }
+            );
     }
     return rateLimitIndexPromise;
 };
@@ -97,10 +149,11 @@ const getPaidApiUser = (req) => {
 };
 
 const takeRateLimit = async (key, max, windowMs) => {
+    await ensureDb();
     if (!db) return { unavailable: true };
 
     try {
-        await ensureRateLimitIndex();
+        if (!(await ensureRateLimitIndex())) return { unavailable: true };
         const collection = db.collection(RATE_LIMIT_COLLECTION);
         const now = new Date();
         const resetAt = new Date(now.getTime() + windowMs);
@@ -503,8 +556,11 @@ const explainCode = async (req, res) => {
     if (!mail) {
       return res.status(401).json({ error: 'Sign-in required' });
     }
-    if (!req.body || !req.body.data) {
+    if (!req.body || typeof req.body.data !== 'string' || req.body.data.trim() === '') {
       return res.status(400).json({ error: 'Missing code to explain' });
+    }
+    if (req.body.data.length > MAX_EXPLAIN_CODE_CHARS) {
+      return res.status(413).json({ error: 'Code to explain is too large' });
     }
     if (!geminiapi) {
       return res.status(500).json({ error: 'Code explanation is not configured' });
@@ -554,8 +610,11 @@ const checkPlagarism = async (req, res) => {
     }
     const body = req.body || {};
     const textToCheck = body.textToCheck;
-    if (!textToCheck) {
+    if (typeof textToCheck !== 'string' || textToCheck.trim() === '') {
         return res.status(400).json({ error: 'Missing text to check' });
+    }
+    if (textToCheck.length > MAX_PLAGIARISM_TEXT_CHARS) {
+        return res.status(413).json({ error: 'Text to check is too large' });
     }
     const rapidApiKey = plagiarismapi || plagarismapi;
     if (!rapidApiKey) {

@@ -91,6 +91,15 @@
   }
   html {
     @apply scroll-smooth;
+    /* Reserve space for the sticky app header + tab bar so scrollIntoView /
+    keyboard-focus scrolling never parks a target underneath them (clickable
+    at every scroll offset). Mobile header has two rows, desktop one. */
+    scroll-padding-top: 12rem;
+  }
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 8rem;
+    }
   }
   body {
     @apply bg-background text-foreground antialiased;

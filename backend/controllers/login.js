@@ -129,6 +129,11 @@ const checkSessionEndpoint = async (req, res) => {
 // college send mailer
 const signup_college = async (req, res) => {
     const CollegeName = req.body.serverCollegeName;
+    // Exact-match lookup: require a non-empty string so a crafted object
+    // body (e.g. {"$ne": null}) cannot act as a query operator.
+    if (typeof CollegeName !== 'string' || CollegeName.trim() === '') {
+        return res.status(400).json({ error: 'College name required' });
+    }
     try {
         // Find the document based on the provided college name
         const result = await college.findOne({ college_name: CollegeName }).select('+password');
@@ -366,8 +371,9 @@ const hrsignup = async (req, res) => {
 //LOGIN
 const signin = async (req, res) => {
     async function checkStudent(mail) {
-        // Password hashes are select:false by default: opt in explicitly,
-        // since this is the one place the plaintext-equivalent is needed.
+        // Password hashes are select:false by default: opt in explicitly
+        // (this check and signup_college's registered-check are the only
+        // readers that need the hash).
         const Students = await Student.find({ email_address: mail }).select('+password');
         const result = await college.find({ email_address: mail }).select('+password');
         const recruiters = await recruiter.find({ email_address: mail }).select('+password');
@@ -569,24 +575,17 @@ const newhr = async (req, res) => {
 const fpassword = async (req, res) => {
     const { username } = req.body;
     async function checkStudent(mail) {
+        // Existence check only: returns an explicit boolean (never the
+        // password hash — it is select:false by default and unused here).
         const Students = await Student.find({ email_address: mail });
         const result = await college.find({ email_address: mail });
         const recruiters = await recruiter.find({ email_address: mail });
-        if (Students.length !== 0) {
-            return Students[0].password;
-        }
-        if (result.length !== 0) {
-            return result[0].password;
-        }
-        if (recruiters.length !== 0) {
-            return recruiters[0].password;
-        }
-        return null;
+        return Students.length !== 0 || result.length !== 0 || recruiters.length !== 0;
     }
     async function create(req, res) {
         var email_1 = await checkStudent(username);
 
-        if (email_1 === null) {
+        if (!email_1) {
             res.json({ message: 'User does not exist' });
         } else {
             const token = jwt.sign({ username }, JWT_SECRET, {

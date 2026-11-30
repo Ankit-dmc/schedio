@@ -11,8 +11,9 @@ mongoose.connect(url).catch((err) => {
 const loginSchema = new mongoose.Schema({
     student_name : String,
     email_address : String,
-    // Never returned to clients by default: queries must opt in with
-    // .select('+password') (used only by the sign-in password check).
+    // Password hashes are select:false by default: opt in explicitly at the
+    // two places that legitimately need the hash (sign-in compare below,
+    // signup_college already-registered check).
     password: { type: String, select: false },
     field_name:String, //field name is employement status
     college_name:String,

@@ -39,6 +39,20 @@ const requireGfs = (res) => {
   return true;
 };
 
+// Field allowlists for user documents sent to clients (issue #148).
+// Passwords are excluded at the schema level; these lists additionally keep
+// every user endpoint to exactly the fields its UI consumes, so future
+// schema additions do not silently start leaking. Email stays included
+// wherever the UI displays it (hiring contact flow) — masking it is a
+// separate product decision.
+const STUDENT_CARD_FIELDS =
+  "_id photo student_name email_address college_name skills projects";
+const STUDENT_DETAIL_FIELDS =
+  "_id photo student_name email_address college_name field_name Domains skills Description projects";
+const STUDENT_OWN_FIELDS = `${STUDENT_DETAIL_FIELDS} likes`;
+const HR_OWN_FIELDS = "_id hr_name photo email_address company_name bookmarks";
+const COLLEGE_FIELDS = "_id college_name email_address";
+
 //suggest college names
 const getdata = async (req, res) => {
   try {
@@ -202,7 +216,7 @@ const getstudata = async (req, res) => {
       return res.status(400).json({ error: "Invalid student id" });
     }
     const studentId = new mongoose.Types.ObjectId(data);
-    const stinfo = await Student.findOne({ _id: studentId });
+    const stinfo = await Student.findOne({ _id: studentId }).select(STUDENT_DETAIL_FIELDS);
     if (!stinfo) {
       return res.status(404).json({ error: "Student not found" });
     }
@@ -389,7 +403,7 @@ const getlikedprojects = async (req, res) => {
 const getstudentdetails = async (req, res) => {
   try {
     const user = req.session.loggedInemail;
-    const search = await Student.findOne({ email_address: user });
+    const search = await Student.findOne({ email_address: user }).select(STUDENT_OWN_FIELDS);
     if (!search) {
       return res.status(404).json({ error: "Student not found" });
     }
@@ -826,7 +840,7 @@ const getcollegedomainprojects = async (req, res) => {
 const gethrdetails = async (req, res) => {
   try {
     const hr = req.session.loggedInemail;
-    const info = await recruiter.findOne({ email_address: hr });
+    const info = await recruiter.findOne({ email_address: hr }).select(HR_OWN_FIELDS);
     if (!info) {
       return res.status(404).json({ error: "Recruiter not found" });
     }
@@ -838,7 +852,7 @@ const gethrdetails = async (req, res) => {
 const getCollDetails = async (req, res) => {
   try {
     const name = req.session.loggedInemail;
-    const clg = await college.findOne({ email_address: name });
+    const clg = await college.findOne({ email_address: name }).select(COLLEGE_FIELDS);
     if (!clg) {
       return res.status(404).json({ error: "College not found" });
     }
@@ -919,7 +933,7 @@ const hrmainsearch = async (req, res) => {
         return res.json([]);
       }
       const regex = new RegExp(escapeRegExp(name.join("|")), "i");
-    const search1 = await Student.find({ $text: { $search: safeText } });
+    const search1 = await Student.find({ $text: { $search: safeText } }).select(STUDENT_CARD_FIELDS);
 
     const searchResultsRegex = await Student.find({
       $or: [
@@ -928,7 +942,7 @@ const hrmainsearch = async (req, res) => {
         { field_name: { $regex: regex } },
         { Description: { $regex: regex } },
       ],
-    });
+    }).select(STUDENT_CARD_FIELDS);
 
     let combinedResults = [];
 
@@ -991,7 +1005,7 @@ const getbookmarks = async (req, res) => {
     for (const key1 of list) {
       if (!ObjectId.isValid(String(key1))) continue;
       const stuId = new mongoose.Types.ObjectId(String(key1));
-      const stuinfo = await Student.findOne({ _id: stuId });
+      const stuinfo = await Student.findOne({ _id: stuId }).select(STUDENT_CARD_FIELDS);
       if (stuinfo) array.push(stuinfo);
     }
     res.json(array);

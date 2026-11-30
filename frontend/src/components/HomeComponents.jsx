@@ -187,6 +187,14 @@ export default function HomeComponents({ checkSession }) {
       console.error("error occurred:", error);
     }
   };
+  // "Back to dashboard" from results: deterministic return to the Discover
+  // feed with the query (and pill highlight) cleared, independent of the
+  // prevdisplay back-stack — there is always an escape, never a dead end.
+  const handlebackDashboard = () => {
+    setSearchterm("");
+    setPill("All");
+    setDisplay(0);
+  };
   const handleclick = (data) => {
     setPrevdisplay(display);
     setDisplay(4);
@@ -535,6 +543,7 @@ export default function HomeComponents({ checkSession }) {
         <DomainClick
           suggestions={suggestions}
           handlebackClick={handlebackClick}
+          handlebackDashboard={handlebackDashboard}
           handleclick={handleclick}
           mode={display === 6 ? "liked" : "search"}
           loadError={display === 6 && likedError}

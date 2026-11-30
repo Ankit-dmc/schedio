@@ -67,6 +67,10 @@ export default function HomeComponents({ checkSession }) {
   const [optionclick, setOptionclick] = useState(0);
   const [pill, setPill] = useState("All");
   const [sortBy, setSortBy] = useState("recent");
+  // True when the last liked-projects fetch failed: the liked list shows an
+  // error state instead of stale search results (or a misleading empty list).
+  // Scoped to the liked view only; search flows keep their existing behavior.
+  const [likedError, setLikedError] = useState(false);
 
   const handleOptionClick = (index) => {
     setOptionclick(index);
@@ -98,9 +102,13 @@ export default function HomeComponents({ checkSession }) {
       // destination so the useEffect [projid] reset converges instead of
       // clobbering, and a fetch failure still leaves a list view (never a
       // broken detail). optionclick is intentionally untouched so back-nav
-      // from the liked list returns to the source tab. The fetch only fills.
+      // from the liked list returns to the source tab. The list is cleared
+      // up front so a failed fetch shows the error state, not stale results
+      // from a previous search. The fetch only fills.
       setPrevdisplay(6);
       setDisplay(6);
+      setSugesstions([]);
+      setLikedError(false);
       handlelikeClick();
     } else if (key === "about") {
       handleOptionClick(5);
@@ -142,14 +150,18 @@ export default function HomeComponents({ checkSession }) {
   // Fetch-only: tab switching and prevdisplay bookkeeping happen
   // synchronously in handleNavKey, so a slow/failed fetch can neither lose
   // to the useEffect [projid] reset nor strand the view on empty detail.
+  // Failures raise likedError (error empty-state) instead of leaving stale
+  // search results behind.
   const handlelikeClick = async () => {
     try {
       const response = await axios.get(
         `${BACKEND_URL}/en/getlikedprojects`
       );
       setSugesstions(response.data);
+      setLikedError(false);
     } catch (error) {
       console.error("Error fetching suggestions:", error);
+      setLikedError(true);
     }
   };
   const handlebackClick = () => {
@@ -454,7 +466,20 @@ export default function HomeComponents({ checkSession }) {
         <Tabs value={active} onValueChange={handleNavKey} className="w-full">
           <TabsList className="flex w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-sm">
             {NAV.map((item) => (
-              <TabsTrigger key={item.key} value={item.key} className="flex-1 gap-1.5 whitespace-nowrap rounded-full text-xs sm:text-sm">
+              <TabsTrigger
+                key={item.key}
+                value={item.key}
+                className="flex-1 gap-1.5 whitespace-nowrap rounded-full text-xs sm:text-sm"
+                // Radix only calls onValueChange when the value changes, so
+                // re-selecting the active tab would do nothing while the
+                // header button for the same key always navigates. Fire
+                // exactly in that gap so both controls behave identically.
+                onClick={() => {
+                  if (active === item.key) {
+                    handleNavKey(item.key);
+                  }
+                }}
+              >
                 <span className="hidden sm:inline">{item.icon}</span>
                 {item.label}
               </TabsTrigger>
@@ -493,6 +518,9 @@ export default function HomeComponents({ checkSession }) {
           suggestions={suggestions}
           handlebackClick={handlebackClick}
           handleclick={handleclick}
+          mode={display === 6 ? "liked" : "search"}
+          loadError={display === 6 && likedError}
+          onRetry={handlelikeClick}
         />
       )}
       {display === 4 && (

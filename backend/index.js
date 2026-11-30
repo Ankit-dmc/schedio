@@ -118,13 +118,99 @@ const store = new MongoDBStore({
   uri: url,
   collection: "mySessions",
 });
+// The store library rewrites the session document on every save, and with
+// rolling sessions `resave: true` requests a save on every response —
+// necessary, because express-session's change hash ignores the cookie: with
+// resave:false an unmodified (but active) session is NEVER rewritten, so the
+// store document keeps the expiry from login and Mongo's TTL index deletes it
+// after 6h even while the sliding cookie is still valid (silent logout that
+// only a re-login fixes). Throttle the rewrite instead: persist when the
+// session payload changed (login/logout writes always go through immediately)
+// and otherwise at most once per SESSION_WRITE_WINDOW_MS — while extending
+// the stored TTL by SESSION_TTL_BUFFER_MS so the document always outlives
+// the sliding cookie (an idle-then-return inside the window would otherwise
+// find a valid cookie with a TTL-deleted doc). Doc expiry therefore always
+// leads the cookie by at least the buffer, while idle pollers stop rewriting
+// on every request. Per-process map (serverless instances throttle
+// independently); capped with stale-first eviction (FIFO within the live set,
+// not LRU — only costs extra writes under extreme churn, never correctness).
+const SESSION_WRITE_WINDOW_MS = 60 * 60 * 1000;
+const SESSION_TTL_BUFFER_MS = 2 * SESSION_WRITE_WINDOW_MS;
+const MAX_TRACKED_SESSIONS = 20000;
+const lastSessionWrite = new Map();
+const originalStoreSet = store.set.bind(store);
+store.set = (sid, sess, callback) => {
+  const done = callback || (() => {});
+  let fingerprint = null;
+  try {
+    // Session payload only: cookie.expires slides on every response, so it
+    // is excluded (session data keys in this app never use "expires").
+    fingerprint = JSON.stringify(sess, (key, value) =>
+      key === "expires" ? undefined : value
+    );
+  } catch (err) {
+    fingerprint = null;
+  }
+  const now = Date.now();
+  const prev = lastSessionWrite.get(sid);
+  if (
+    fingerprint !== null &&
+    prev &&
+    prev.body === fingerprint &&
+    now - prev.at < SESSION_WRITE_WINDOW_MS
+  ) {
+    return process.nextTick(() => done(null));
+  }
+  // Buffer the stored TTL ahead of the sliding cookie so an idle-then-return
+  // inside the throttle window never finds a valid cookie with an expired
+  // doc. Only the copy given to the store is extended; the live session and
+  // the Set-Cookie header keep the real 6h expiry.
+  let toStore = sess;
+  try {
+    const expires =
+      sess && sess.cookie && sess.cookie.expires
+        ? new Date(sess.cookie.expires).getTime()
+        : NaN;
+    if (!Number.isNaN(expires)) {
+      toStore = {
+        ...sess,
+        cookie: { ...sess.cookie, expires: new Date(expires + SESSION_TTL_BUFFER_MS) },
+      };
+    }
+  } catch (err) {
+    toStore = sess;
+  }
+  originalStoreSet(sid, toStore, (err) => {
+    if (!err) {
+      if (lastSessionWrite.size >= MAX_TRACKED_SESSIONS) {
+        for (const [key, value] of lastSessionWrite) {
+          if (now - value.at > SESSION_WRITE_WINDOW_MS) {
+            lastSessionWrite.delete(key);
+          }
+        }
+        while (lastSessionWrite.size >= MAX_TRACKED_SESSIONS) {
+          lastSessionWrite.delete(lastSessionWrite.keys().next().value);
+        }
+      }
+      lastSessionWrite.set(sid, { body: fingerprint, at: Date.now() });
+    }
+    done(err);
+  });
+};
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
-app.use(
-  session({
+// Session store failures (transient MongoDB hiccups) used to fall through to
+// Express's default 500 HTML page with nothing in the logs, while the 10s
+// client pollers kept hammering the store. Trap store errors here: read-path
+// (store.get) failures fail with a retryable 503 JSON before headers are
+// sent. Write-path (store.set) failures surface after headers flush, so they
+// can only be logged — the log line below is the alert hook for both paths.
+// Authenticated frontend pollers treat non-zero/failed responses as transient
+// (no logout) and retry.
+const sessionMiddleware = session({
     secret: SESSION_KEY,
-    resave: false,
+    resave: true,
     saveUninitialized: false,
     rolling: true,
     store: store,
@@ -137,8 +223,44 @@ app.use(
       secure: process.env.NODE_ENV === "production",
       httpOnly: true,
     },
-  }),
-);
+  });
+app.use((req, res, next) => {
+  // Synchronous guard: if the store never connected (e.g. total MongoDB
+  // outage since boot), store.get throws instead of calling back. Without
+  // this the throw bypasses the callback below and becomes a default 500.
+  let threw = null;
+  try {
+    sessionMiddleware(req, res, (err) => {
+      if (err) {
+        console.error("Session store error:", err && err.message);
+        if (!res.headersSent) {
+          return res.status(503).json({ error: "Session unavailable, please retry" });
+        }
+        return;
+      }
+      if (!req.session) {
+        // Store reported disconnected: session state is indeterminate (not
+        // "signed out"). Fail closed so pollers/boot retry instead of the
+        // routes below running sessionless (which would read as logged-out
+        // or throw on req.session.*).
+        console.error("Session store error: store disconnected, no session");
+        if (!res.headersSent) {
+          return res.status(503).json({ error: "Session unavailable, please retry" });
+        }
+        return;
+      }
+      next();
+    });
+  } catch (err) {
+    threw = err;
+  }
+  if (threw) {
+    console.error("Session store error:", threw && threw.message);
+    if (!res.headersSent) {
+      return res.status(503).json({ error: "Session unavailable, please retry" });
+    }
+  }
+});
 
 app.get("/", (req, res) => {
   if (process.env.NODE_ENV === "production") {
@@ -160,7 +282,12 @@ app.use("/en", (req, res) => {
 //checks if session is expired
 app.get("/checksessionexpiry", async (req, res) => {
   try {
-    const loggedInEmail = req.session ? req.session.loggedInemail : undefined;
+    // Indeterminate session state (store unreachable) is a 503, not "0":
+    // 0 means signed-out and makes every client poller log out.
+    if (!req.session) {
+      return res.status(503).json({ error: "Session unavailable, please retry" });
+    }
+    const loggedInEmail = req.session.loggedInemail;
     if (loggedInEmail !== undefined) {
       res.json(1);
     } else {

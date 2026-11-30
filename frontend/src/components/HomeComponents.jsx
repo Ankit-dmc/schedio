@@ -45,6 +45,7 @@ function displayToNav(display) {
   if (display === 1) return "my-project";
   if (display === 2) return "explore";
   if (display === 5) return "about";
+  if (display === 6) return "liked";
   return "home";
 }
 
@@ -66,6 +67,10 @@ export default function HomeComponents({ checkSession }) {
   const [optionclick, setOptionclick] = useState(0);
   const [pill, setPill] = useState("All");
   const [sortBy, setSortBy] = useState("recent");
+  // True when the last liked-projects fetch failed: the liked list shows an
+  // error state instead of stale search results (or a misleading empty list).
+  // Scoped to the liked view only; search flows keep their existing behavior.
+  const [likedError, setLikedError] = useState(false);
 
   const handleOptionClick = (index) => {
     setOptionclick(index);
@@ -74,6 +79,18 @@ export default function HomeComponents({ checkSession }) {
   };
 
   const handleNavKey = (key) => {
+    // The header stays visible from the project detail view (display 4),
+    // where the inner tab bar is hidden: leaving must reset the URL and the
+    // detail state like killpage does, or refresh/share/back would reopen
+    // the stale detail via the useEffect [projid]. The navigate is gated on
+    // projid alone (also covers a stale :projid URL on a list view), while
+    // the detail state is cleared only when detail is showing.
+    if (projid) {
+      navigate("/main");
+    }
+    if (display === 4 || sendDataToStudent) {
+      setSendDataToStudent(null);
+    }
     if (key === "my-project") {
       handleOptionClick(1);
       handlestudentdetail();
@@ -81,7 +98,13 @@ export default function HomeComponents({ checkSession }) {
     } else if (key === "explore") {
       handleOptionClick(2);
     } else if (key === "liked") {
-      handlelikeClick();
+      // Synchronous switch like the other branches: prevdisplay lands on the
+      // destination so the useEffect [projid] reset converges instead of
+      // clobbering, and a fetch failure still leaves a list view (never a
+      // broken detail). optionclick is intentionally untouched so back-nav
+      // from the liked list returns to the source tab.
+      setPrevdisplay(6);
+      refreshLikedList();
     } else if (key === "about") {
       handleOptionClick(5);
     } else {
@@ -119,23 +142,44 @@ export default function HomeComponents({ checkSession }) {
       console.error("Error fetching suggestions:", error);
     }
   };
+  // Fetch-only: tab switching and prevdisplay bookkeeping happen
+  // synchronously in handleNavKey, so a slow/failed fetch can neither lose
+  // to the useEffect [projid] reset nor strand the view on empty detail.
+  // Failures raise likedError (error empty-state) instead of leaving stale
+  // search results behind.
   const handlelikeClick = async () => {
     try {
       const response = await axios.get(
         `${BACKEND_URL}/en/getlikedprojects`
       );
-      const data = response.data;
-      setSugesstions(data);
-      setPrevdisplay(display);
-      setDisplay(3);
+      setSugesstions(response.data);
+      setLikedError(false);
     } catch (error) {
       console.error("Error fetching suggestions:", error);
+      setLikedError(true);
     }
+  };
+
+  // Enter (or re-enter) the liked list with a fresh fetch: the suggestions
+  // array is shared with search, so landing on display 6 must clear it first
+  // or stale search results render under the "Liked projects" heading.
+  const refreshLikedList = () => {
+    setDisplay(6);
+    setSugesstions([]);
+    setLikedError(false);
+    handlelikeClick();
   };
   const handlebackClick = () => {
     try {
       if (display === prevdisplay) {
         setDisplay(optionclick);
+      } else if (prevdisplay === 6 && display === 3) {
+        // Returning to the liked list from search results: the shared
+        // suggestions array still holds the search results, so refetch
+        // instead of rendering them under the "Liked projects" heading.
+        // (Back from project detail needs no refetch — opening detail never
+        // touches suggestions, so the liked list is still intact there.)
+        refreshLikedList();
       } else {
         setDisplay(prevdisplay);
       }
@@ -169,7 +213,13 @@ export default function HomeComponents({ checkSession }) {
     event.preventDefault();
     setSearchterm(event.target.value);
     if (event.target.value.trim() === "") {
-      setDisplay(prevdisplay);
+      if (prevdisplay === 6) {
+        // Clearing a search that started from Liked: same refetch as Go
+        // back, or the just-typed search results would render as liked.
+        refreshLikedList();
+      } else {
+        setDisplay(prevdisplay);
+      }
       return;
     }
   };
@@ -314,6 +364,7 @@ export default function HomeComponents({ checkSession }) {
       onLogout={deletesession}
       nav={NAV}
       active={active}
+      onNavigate={handleNavKey}
     >
       {display !== 4 && (
         <>
@@ -433,7 +484,20 @@ export default function HomeComponents({ checkSession }) {
         <Tabs value={active} onValueChange={handleNavKey} className="w-full">
           <TabsList className="flex w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-sm">
             {NAV.map((item) => (
-              <TabsTrigger key={item.key} value={item.key} className="flex-1 gap-1.5 whitespace-nowrap rounded-full text-xs sm:text-sm">
+              <TabsTrigger
+                key={item.key}
+                value={item.key}
+                className="flex-1 gap-1.5 whitespace-nowrap rounded-full text-xs sm:text-sm"
+                // Radix only calls onValueChange when the value changes, so
+                // re-selecting the active tab would do nothing while the
+                // header button for the same key always navigates. Fire
+                // exactly in that gap so both controls behave identically.
+                onClick={() => {
+                  if (active === item.key) {
+                    handleNavKey(item.key);
+                  }
+                }}
+              >
                 <span className="hidden sm:inline">{item.icon}</span>
                 {item.label}
               </TabsTrigger>
@@ -467,11 +531,14 @@ export default function HomeComponents({ checkSession }) {
           handleclick={handleclick}
         />
       )}
-      {display === 3 && (
+      {(display === 3 || display === 6) && (
         <DomainClick
           suggestions={suggestions}
           handlebackClick={handlebackClick}
           handleclick={handleclick}
+          mode={display === 6 ? "liked" : "search"}
+          loadError={display === 6 && likedError}
+          onRetry={handlelikeClick}
         />
       )}
       {display === 4 && (

@@ -6,19 +6,23 @@ import { PageHeader } from "./brand";
 import { EmptyState } from "./ui/empty-state";
 import ProjectCard from "./ProjectCard";
 
-export default function DomainClick({ suggestions, handlebackClick, handleclick }) {
+export default function DomainClick({ suggestions, handlebackClick, handleclick, mode = "search", loadError = false, onRetry }) {
   const list = suggestions || [];
+  const liked = mode === "liked";
+  const eyebrow = liked ? "Liked" : "Search";
+  const title = liked ? "Liked projects" : "Search results";
+  const countWord = liked ? (list.length === 1 ? "like" : "likes") : (list.length === 1 ? "result" : "results");
   return (
     <div className="space-y-4">
       <PageHeader
-        eyebrow="Search"
-        title="Search results"
-        description={list.length ? `${list.length} project(s) found` : "Search projects by keyword"}
+        eyebrow={eyebrow}
+        title={title}
+        description={list.length ? `${list.length} project(s) found` : liked ? "Projects you have liked" : "Search projects by keyword"}
         actions={
           <>
             {list.length > 0 && (
               <Badge variant="secondary" className="rounded-full">
-                {list.length} result{list.length === 1 ? "" : "s"}
+                {list.length} {countWord}
               </Badge>
             )}
             <Button variant="outline" size="sm" onClick={handlebackClick} className="rounded-full">
@@ -27,11 +31,29 @@ export default function DomainClick({ suggestions, handlebackClick, handleclick 
           </>
         }
       />
-      {list.length === 0 ? (
+      {loadError ? (
+        <EmptyState
+          icon={SearchX}
+          title="Couldn't load"
+          description={liked ? "We couldn't load your liked projects. Check your connection and try again." : "We couldn't load the results. Check your connection and try again."}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              {onRetry && (
+                <Button size="sm" onClick={onRetry} className="rounded-full">
+                  Try again
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={handlebackClick} className="rounded-full">
+                <ArrowLeft className="h-4 w-4" /> Back to dashboard
+              </Button>
+            </div>
+          }
+        />
+      ) : list.length === 0 ? (
         <EmptyState
           icon={SearchX}
           title="Nothing here"
-          description="No projects matched your search. Try a different keyword or clear the filters."
+          description={liked ? "You have not liked any projects yet. Tap the heart on a project to save it here." : "No projects matched your search. Try a different keyword or clear the filters."}
           action={
             <Button variant="outline" size="sm" onClick={handlebackClick} className="rounded-full">
               <ArrowLeft className="h-4 w-4" /> Back to dashboard

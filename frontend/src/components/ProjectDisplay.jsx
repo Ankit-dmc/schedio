@@ -124,7 +124,7 @@ export default function ProjectDisplay({ handleskillprj, handleclick, handleskil
             <div className="flex aspect-square items-center justify-center bg-muted/40 p-4">
               <img
                 src={t.img}
-                alt={`${t.label} projects`}
+                alt=""
                 loading="lazy"
                 className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
               />

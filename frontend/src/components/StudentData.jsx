@@ -282,7 +282,7 @@ export default function StudentData({
                     onError={(e) => {
                       e.currentTarget.style.display = "none";
                     }}
-                    alt={project.Project_Name || "Profile"}
+                    alt=""
                     loading="lazy"
                     className="absolute inset-0 h-full w-full object-cover"
                   />

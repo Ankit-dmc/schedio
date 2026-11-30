@@ -119,7 +119,7 @@ export default function HomePage({ handleOptionClick, handleDomainClick, handlec
             <div className="aspect-[16/7] w-full overflow-hidden bg-muted">
               <img
                 src={d.img}
-                alt={d.label || d.name}
+                alt=""
                 loading="lazy"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
               />

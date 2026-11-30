@@ -87,7 +87,7 @@ function HRMAIN({ checkSession }) {
         return;
       }
       setProjects(result);
-      setDisplay(6);
+      goDisplay(6);
       setstack((prev) => [...prev, [6, data]]);
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -140,6 +140,14 @@ function HRMAIN({ checkSession }) {
     setSearching(false);
   };
 
+  // Every view transition goes through here so a stale in-flight request can
+  // never land after the view changed (cancelling is idempotent when nothing
+  // is in flight).
+  const goDisplay = (value) => {
+    cancelSearch();
+    setDisplay(value);
+  };
+
   const handlestusearch = async (data) => {
     try {
       const queryString = `?type=${encodeURIComponent("Student Search")}&search=${encodeURIComponent(data)}`;
@@ -151,7 +159,7 @@ function HRMAIN({ checkSession }) {
       }
       // Own display value (7): sharing 3 with bookmarks highlighted student
       // search results as "Bookmarks".
-      setDisplay(7);
+      goDisplay(7);
       setstack((prev) => [...prev, [7, data]]);
       setStudents(result);
     } catch (error) {
@@ -164,7 +172,7 @@ function HRMAIN({ checkSession }) {
   const { projid } = useParams();
 
   const openproject = async (data) => {
-    setDisplay(1);
+    goDisplay(1);
     setSendDataToStudent(data);
     setstack((prev) => [...prev, [1, data]]);
   };
@@ -183,7 +191,7 @@ function HRMAIN({ checkSession }) {
       }
       setProjects(data.list);
       setTotalPages(data.total_pages);
-      setDisplay(data.display);
+      goDisplay(data.display);
       setstack((prev) => [...prev, [2, queryParams]]);
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -197,7 +205,7 @@ function HRMAIN({ checkSession }) {
   const openstuinfo = async (data) => {
     const from = stack.length ? stack[stack.length - 1][0] : null;
     setDetailSource(from === 3 ? "bookmarks" : "explore");
-    setDisplay(4);
+    goDisplay(4);
     setSendDataToStudent(data);
     setstack((prev) => [...prev, [4, data]]);
   };
@@ -225,7 +233,7 @@ function HRMAIN({ checkSession }) {
       if (result === null) {
         return;
       }
-      setDisplay(6);
+      goDisplay(6);
       setstack((prev) => [...prev, [6, inputData]]);
       setProjects(result);
     } catch (error) {
@@ -243,7 +251,7 @@ function HRMAIN({ checkSession }) {
     if (projid) {
       navigate("/hrmain", { replace: true });
     }
-    setDisplay(2);
+    goDisplay(2);
     setSendDataToStudent(null);
   };
 
@@ -255,7 +263,7 @@ function HRMAIN({ checkSession }) {
       if (data === null) {
         return;
       }
-      setDisplay(3);
+      goDisplay(3);
       setstack((prev) => [...prev, [3, 1, "bookmark"]]);
       setStudents(data);
     } catch (error) {
@@ -326,7 +334,7 @@ function HRMAIN({ checkSession }) {
     setIsSiderVisible((p) => !p);
     setBodyGridColumn((p) => (p === "span 1" ? "span 2" : "span 1"));
   };
-  const stackclear = () => { setDisplay(0); setstack([[0]]); };
+  const stackclear = () => { goDisplay(0); setstack([[0]]); };
   const stackexplore = () => fetchData();
 
   const submitSearch = () => {
@@ -599,7 +607,7 @@ function HRMAIN({ checkSession }) {
               eyebrow="Results"
               title="Search results"
               description={projects.length ? `${projects.length} project(s) found` : "Search projects by keyword"}
-              actions={<Button variant="outline" size="sm" onClick={() => setDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
+              actions={<Button variant="outline" size="sm" onClick={() => goDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
             />
             {projects.length === 0 ? <NothingHere title="No matches" description="Try a different keyword or popular search above." /> : renderProjectGrid(projects)}
           </div>
@@ -609,7 +617,7 @@ function HRMAIN({ checkSession }) {
               eyebrow="Shortlist"
               title="Students"
               description={`${students.length} profile(s)`}
-              actions={<Button variant="outline" size="sm" onClick={() => setDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
+              actions={<Button variant="outline" size="sm" onClick={() => goDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
             />
             {students.length === 0 ? <NothingHere title="No students yet" description="Saved students and search results will appear here." /> : renderStudentGrid(students)}
           </div>
@@ -622,7 +630,7 @@ function HRMAIN({ checkSession }) {
               eyebrow="Catalog"
               title="Explore projects"
               description={projects.length ? `${projects.length} project(s) on this page` : "Browse every project"}
-              actions={<Button variant="outline" size="sm" onClick={() => setDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
+              actions={<Button variant="outline" size="sm" onClick={() => goDisplay(0)} className="rounded-full"><ArrowLeft className="h-4 w-4" /> Go back</Button>}
             />
             {projects.length === 0 ? <NothingHere title="No projects" description="Try clearing the filters." /> : renderProjectGrid(projects)}
             <div className="flex items-center gap-2">

@@ -100,6 +100,14 @@ const CollegeMain = ({ checkSession }) => {
     searchAbortRef.current = null;
     setSearching(false);
   };
+
+  // Every view transition goes through here so a stale in-flight request can
+  // never land after the view changed (cancelling is idempotent when nothing
+  // is in flight).
+  const goDisplay = (value) => {
+    cancelSearch();
+    setDisplay(value);
+  };
   useEffect(() => () => {
     cancelSearch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,7 +128,7 @@ const CollegeMain = ({ checkSession }) => {
           return;
         }
         setSugesstions(data);
-        setDisplay(1);
+        goDisplay(1);
         setstack((prev) => [...prev, [1, inputData]]);
       }
     } catch (error) {
@@ -140,12 +148,12 @@ const CollegeMain = ({ checkSession }) => {
   const [receivedData, setReceivedData] = useState({ sort_by: "Upload Date", order: false });
 
   const handleclick = (data) => {
-    setDisplay(2);
+    goDisplay(2);
     setSendDataToStudent(data);
     setstack((prev) => [...prev, [2, data]]);
   };
   const handlestuclick = (data) => {
-    setDisplay(3);
+    goDisplay(3);
     setSendDataToStudent(data);
     setstack((prev) => [...prev, [3, data]]);
   };
@@ -173,8 +181,14 @@ const CollegeMain = ({ checkSession }) => {
     }
     try {
       const len = stack.length;
+      if (len < 2) {
+        // Defensive: killpage is only reachable from a pushed detail view,
+        // but a double-click on an empty stack must never index [-1].
+        goDisplay(0);
+        return;
+      }
       if (stack[len - 2][0] === 0) {
-        setDisplay(0);
+        goDisplay(0);
         updateReceivedData({ sort_by: stack[len - 2][1], order: stack[len - 2][2] });
         setSelectedYear(stack[len - 2][3]);
       } else if (stack[len - 2][0] === 1) {
@@ -183,23 +197,22 @@ const CollegeMain = ({ checkSession }) => {
         );
         if (data !== null) {
           setSugesstions(data);
-          setDisplay(1);
+          goDisplay(1);
         }
       } else if (stack[len - 2][0] === 2) {
-        setDisplay(2);
+        goDisplay(2);
         setSendDataToStudent(stack[len - 2][1]);
       } else if (stack[len - 2][0] === 3) {
-        setDisplay(3);
+        goDisplay(3);
         setSendDataToStudent(stack[len - 2][1]);
       }
     } catch (error) {
       console.error("Error going back:", error);
     } finally {
-      setstack((prev) => {
-        const next = [...prev];
-        next.pop();
-        return next;
-      });
+      // Pop regardless of outcome, but never below the root entry:
+      // double-clicks share one stale length, so an unguarded pop on an
+      // empty stack would crash the next Back.
+      setstack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
     }
   };
 
@@ -300,7 +313,7 @@ const CollegeMain = ({ checkSession }) => {
     setSugesstions([]);
     setSendDataToStudent(null);
     setstack([[0, receivedData.sort_by, receivedData.order, selectedYear]]);
-    setDisplay(0);
+    goDisplay(0);
   };
 
   const collegeName = collegedetail?.college_name || "College dashboard";

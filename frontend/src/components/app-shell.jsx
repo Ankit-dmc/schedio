@@ -123,18 +123,25 @@ export function AppTopbar({ user, onLogout, nav = [], active, search, actions, o
         <div className="border-t border-border/60 px-4 py-2 md:hidden">{search}</div>
       )}
       {nav.length > 0 && (
-        <div className="border-t border-border/60 px-4 py-2 lg:hidden">
-          <div className="flex gap-1.5 overflow-x-auto">
+        <div className="border-t border-border/60 px-2 py-1.5 sm:px-4 sm:py-2 lg:hidden">
+          {/* Phones: one equal column per item (icon over a short label) so every
+            destination fits without a hidden horizontal scroll. sm+: pill row. */}
+          <div
+            className="grid gap-1 sm:flex sm:gap-1.5 sm:overflow-x-auto"
+            style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
+          >
             {nav.map((item) => (
               <Button
                 key={item.key}
                 variant={active === item.key ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => go(item)}
-                className="shrink-0 rounded-full"
+                aria-current={active === item.key ? "page" : undefined}
+                title={item.label}
+                className="h-auto min-w-0 flex-col gap-0.5 px-1 py-1.5 text-[11px] leading-tight sm:h-8 sm:shrink-0 sm:flex-row sm:gap-2 sm:rounded-full sm:px-3 sm:py-0 sm:text-[13px]"
               >
                 {item.icon}
-                {item.label}
+                <span className="max-w-full truncate">{item.label}</span>
               </Button>
             ))}
           </div>
